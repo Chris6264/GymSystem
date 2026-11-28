@@ -1,6 +1,7 @@
 {
   "trainers": {
     "1": {
+      "trainerId": 1,
       "userId": 1,
       "firstName": "John",
       "lastName": "Smith",
@@ -8,10 +9,12 @@
       "password": "K8mP2xL9qR",
       "active": true,
       "specialization": {
+        "trainingTypeId": 1,
         "trainingTypeName": "Cardio"
       }
     },
     "2": {
+      "trainerId": 2,
       "userId": 2,
       "firstName": "Emma",
       "lastName": "Johnson",
@@ -19,10 +22,12 @@
       "password": "T4nB7wQ2sM",
       "active": true,
       "specialization": {
+        "trainingTypeId": 2,
         "trainingTypeName": "Strength"
       }
     },
     "3": {
+      "trainerId": 3,
       "userId": 3,
       "firstName": "Michael",
       "lastName": "Brown",
@@ -30,12 +35,14 @@
       "password": "Y6rC3zH8vN",
       "active": true,
       "specialization": {
+        "trainingTypeId": 3,
         "trainingTypeName": "Yoga"
       }
     }
   },
   "trainees": {
-    "4": {
+    "1": {
+      "traineeId": 1,
       "userId": 4,
       "firstName": "Daniel",
       "lastName": "Wilson",
@@ -45,7 +52,8 @@
       "dateOfBirth": "2000-05-15",
       "address": "123 Main Street"
     },
-    "5": {
+    "2": {
+      "traineeId": 2,
       "userId": 5,
       "firstName": "Sophia",
       "lastName": "Davis",
@@ -55,7 +63,8 @@
       "dateOfBirth": "1998-09-22",
       "address": "456 Oak Street"
     },
-    "6": {
+    "3": {
+      "traineeId": 3,
       "userId": 6,
       "firstName": "Carlos",
       "lastName": "Rodriguez",
@@ -65,7 +74,8 @@
       "dateOfBirth": "2002-03-10",
       "address": "789 Pine Street"
     },
-    "7": {
+    "4": {
+      "traineeId": 4,
       "userId": 7,
       "firstName": "Olivia",
       "lastName": "Taylor",
@@ -78,40 +88,48 @@
   },
   "trainings": {
     "1": {
-      "traineeId": 4,
+      "trainingId": 1,
+      "traineeId": 1,
       "trainerId": 1,
       "trainingName": "Morning Cardio",
       "trainingType": {
+        "trainingTypeId": 1,
         "trainingTypeName": "Cardio"
       },
       "trainingDate": "2026-11-20",
       "trainingDuration": "PT45M"
     },
     "2": {
-      "traineeId": 5,
+      "trainingId": 2,
+      "traineeId": 2,
       "trainerId": 2,
       "trainingName": "Full Body Strength",
       "trainingType": {
+        "trainingTypeId": 2,
         "trainingTypeName": "Strength"
       },
       "trainingDate": "2026-11-21",
       "trainingDuration": "PT1H"
     },
     "3": {
-      "traineeId": 6,
+      "trainingId": 3,
+      "traineeId": 3,
       "trainerId": 3,
       "trainingName": "Beginner Yoga",
       "trainingType": {
+        "trainingTypeId": 3,
         "trainingTypeName": "Yoga"
       },
       "trainingDate": "2026-11-22",
       "trainingDuration": "PT30M"
     },
     "4": {
-      "traineeId": 4,
+      "trainingId": 4,
+      "traineeId": 1,
       "trainerId": 2,
       "trainingName": "Advanced Strength",
       "trainingType": {
+        "trainingTypeId": 2,
         "trainingTypeName": "Strength"
       },
       "trainingDate": "2026-11-24",

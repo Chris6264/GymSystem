@@ -6,12 +6,8 @@ public class TrainerValidationService {
     public static void validateTrainer(Trainer trainer) {
         UserValidationService.validateUser(trainer);
 
-        if (trainer.getSpecialization() == null) {
-            throw new IllegalArgumentException("Specialization cannot be null");
-        }
-    }
+        IdValidationService.validateId(trainer.getTrainerId(), "Trainer ID");
 
-    public static void validateTrainerId(Long id){
-        if (id == null || id <= 0) throw new IllegalArgumentException("User ID must be a positive number");
+        TrainingTypeValidationService.validateTrainingType(trainer.getSpecialization());
     }
 }

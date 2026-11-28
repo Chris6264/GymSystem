@@ -13,6 +13,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @ToString
 public class Training {
+    private Long trainingId;
     private Long traineeId;
     private Long trainerId;
     private String trainingName;

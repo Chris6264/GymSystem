@@ -21,7 +21,7 @@ public class TrainerDaoImpl implements TrainerDao {
 
     @Override
     public Trainer create(Trainer trainer) {
-        if(storage.putIfAbsent(trainer.getUserId(),trainer) != null) {
+        if(storage.putIfAbsent(trainer.getTrainerId(),trainer) != null) {
             throw new IllegalArgumentException("Trainer already exists");
         }
 
@@ -30,7 +30,7 @@ public class TrainerDaoImpl implements TrainerDao {
 
     @Override
     public Trainer update(Trainer trainer) {
-        if (storage.replace(trainer.getUserId(),trainer) == null){
+        if (storage.replace(trainer.getTrainerId(),trainer) == null){
             throw new IllegalArgumentException("Trainer not found");
         }
 

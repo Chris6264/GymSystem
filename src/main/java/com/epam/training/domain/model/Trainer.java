@@ -10,12 +10,12 @@ import lombok.ToString;
 @ToString(callSuper = true)
 public class Trainer extends User {
 
+    private Long trainerId;
     private TrainingType specialization;
-    private Long userId;
 
-    public Trainer(String firstName, String lastName, String userName, String password, boolean isActive, TrainingType specialization, Long userId) {
-        super(firstName, lastName, userName, password, isActive);
+    public Trainer(Long userId, String firstName, String lastName, String userName, String password, boolean active, Long trainerId, TrainingType specialization) {
+        super(userId, firstName, lastName, userName, password, active);
+        this.trainerId = trainerId;
         this.specialization = specialization;
-        this.userId = userId;
     }
 }
