@@ -1,7 +1,6 @@
 package com.epam.training.application.port.out;
 
 import com.epam.training.domain.model.Trainer;
-
 import java.util.Optional;
 
 public interface TrainerDao {

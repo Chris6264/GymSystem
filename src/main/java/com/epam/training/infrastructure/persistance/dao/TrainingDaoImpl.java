@@ -20,7 +20,8 @@ public class TrainingDaoImpl implements TrainingDao {
     }
 
     @Override
-    public Training create(Long id, Training training) {
+    public Training create(Training training) {
+        Long id = generateId();
         if(storage.putIfAbsent(id,training) != null) {
             throw new IllegalArgumentException("Training already exists");
         }
@@ -31,5 +32,12 @@ public class TrainingDaoImpl implements TrainingDao {
     @Override
     public Optional<Training> select(Long id) {
         return Optional.ofNullable(storage.get(id));
+    }
+
+    private Long generateId(){
+        return storage.keySet()
+                .stream()
+                .max(Long::compareTo)
+                .orElse(0L) + 1L;
     }
 }

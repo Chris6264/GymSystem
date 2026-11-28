@@ -1,5 +1,6 @@
 package com.epam.training;
 
+import com.epam.training.application.facade.GymFacade;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainingDao;
@@ -13,18 +14,16 @@ public class Main {
         try (var context =
                      new AnnotationConfigApplicationContext(Config.class)) {
 
-            TrainerDao trainerDao = context.getBean(TrainerDao.class);
-            TraineeDao traineeDao = context.getBean(TraineeDao.class);
-            TrainingDao trainingDao = context.getBean(TrainingDao.class);
+            GymFacade gymFacade = context.getBean(GymFacade.class);
 
             System.out.println(
-                    trainerDao.select(1L).isPresent());
+                    gymFacade.selectTrainer(1L).isPresent());
 
             System.out.println(
-                    traineeDao.select(4L).isPresent());
+                    gymFacade.selectTrainee(4L).isPresent());
 
             System.out.println(
-                    trainingDao.select(1L).isPresent());
+                    gymFacade.selectTraining(1L).isPresent());
         }
     }
 }
