@@ -11,16 +11,14 @@ import java.time.LocalDate;
 @ToString(callSuper = true)
 public class Trainee extends User {
 
+    private Long traineeId;
     private LocalDate dateOfBirth;
     private String address;
-    private Long userId;
 
-    public Trainee(String firstName, String lastName, String userName, String password, boolean isActive,
-                   LocalDate dateOfBirth, String address, Long userId)
-    {
-        super(firstName, lastName, userName, password, isActive);
+    public Trainee(Long userId, String firstName, String lastName, String userName, String password, boolean active, Long traineeId, LocalDate dateOfBirth, String address) {
+        super(userId, firstName, lastName, userName, password, active);
+        this.traineeId = traineeId;
         this.dateOfBirth = dateOfBirth;
         this.address = address;
-        this.userId = userId;
     }
 }

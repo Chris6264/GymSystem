@@ -3,6 +3,7 @@ package com.epam.training.application.service;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
+import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TraineeValidationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -32,13 +33,13 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     public void delete(Long id) {
-        TraineeValidationService.validateTraineeId(id);
+        IdValidationService.validateId(id, "Trainee ID");
         traineeDao.delete(id);
     }
 
     @Override
     public Optional<Trainee> select(Long id) {
-        TraineeValidationService.validateTraineeId(id);
+        IdValidationService.validateId(id, "Trainee ID");
         return traineeDao.select(id);
     }
 }

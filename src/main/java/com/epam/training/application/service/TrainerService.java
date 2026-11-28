@@ -3,6 +3,7 @@ package com.epam.training.application.service;
 import com.epam.training.application.port.in.TrainerUseCase;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.domain.model.Trainer;
+import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TrainerValidationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,7 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     public Optional<Trainer> select(Long id) {
-        TrainerValidationService.validateTrainerId(id);
+        IdValidationService.validateId(id, "Trainer ID");
         return trainerDao.select(id);
     }
 }
