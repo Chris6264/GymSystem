@@ -1,38 +1,44 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.port.in.TraineeCaseUse;
+import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
+import com.epam.training.domain.service.TraineeValidationService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import java.util.Optional;
 
 @Service
-public class TraineeService implements TraineeCaseUse {
+public class TraineeService implements TraineeUseCase {
 
     private TraineeDao traineeDao;
 
     @Autowired
-    public void setTraineeDao(@Qualifier("traineeDaoImpl") TraineeDao traineeDao) {
+    public void setTraineeDao(TraineeDao traineeDao) {
         this.traineeDao = traineeDao;
     }
 
     @Override
     public Trainee create(Trainee trainee) {
-        return null;
+        TraineeValidationService.validateTrainee(trainee);
+        return traineeDao.create(trainee);
     }
 
     @Override
     public Trainee update(Trainee trainee) {
-        return null;
+        TraineeValidationService.validateTrainee(trainee);
+        return traineeDao.update(trainee);
     }
 
     @Override
-    public void delete(Long id) {}
+    public void delete(Long id) {
+        TraineeValidationService.validateTraineeId(id);
+        traineeDao.delete(id);
+    }
 
     @Override
     public Optional<Trainee> select(Long id) {
-        return Optional.empty();
+        TraineeValidationService.validateTraineeId(id);
+        return traineeDao.select(id);
     }
 }

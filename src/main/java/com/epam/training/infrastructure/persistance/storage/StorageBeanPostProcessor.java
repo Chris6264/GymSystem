@@ -1,4 +1,4 @@
-package com.epam.training.infrastructure.storage;
+package com.epam.training.infrastructure.persistance.storage;
 
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
