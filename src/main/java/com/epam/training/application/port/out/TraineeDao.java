@@ -8,4 +8,5 @@ public interface TraineeDao {
     Trainee update(Trainee trainee);
     void delete(Long id);
     Optional<Trainee> select(Long id);
+    boolean existsByUsername(String username);
 }

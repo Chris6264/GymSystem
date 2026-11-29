@@ -13,6 +13,12 @@ import java.util.Optional;
 public class TraineeService implements TraineeUseCase {
 
     private TraineeDao traineeDao;
+    private UserCredentialsService userCredentialsService;
+
+    @Autowired
+    public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
+        this.userCredentialsService = userCredentialsService;
+    }
 
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao) {
@@ -22,12 +28,23 @@ public class TraineeService implements TraineeUseCase {
     @Override
     public Trainee create(Trainee trainee) {
         TraineeValidationService.validateTrainee(trainee);
+        userCredentialsService.generateCredentials(trainee);
         return traineeDao.create(trainee);
     }
 
     @Override
     public Trainee update(Trainee trainee) {
         TraineeValidationService.validateTrainee(trainee);
+
+        Trainee existingTrainee = traineeDao
+                .select(trainee.getTraineeId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Trainee not found"));
+
+        userCredentialsService.updateCredentials(existingTrainee, trainee);
+
+        trainee.setUserId(existingTrainee.getUserId());
+
         return traineeDao.update(trainee);
     }
 

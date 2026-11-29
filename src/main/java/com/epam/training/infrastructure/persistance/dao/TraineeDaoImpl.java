@@ -37,12 +37,18 @@ public class TraineeDaoImpl implements TraineeDao {
     }
 
     @Override
-    public void delete(Long id) {
-        storage.remove(id);
-    }
+    public void delete(Long id) { storage.remove(id); }
 
     @Override
     public Optional<Trainee> select(Long id) {
         return Optional.ofNullable(storage.get(id));
+    }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        return storage.values()
+                .stream()
+                .anyMatch(trainee ->
+                        username.equals(trainee.getUserName()));
     }
 }
