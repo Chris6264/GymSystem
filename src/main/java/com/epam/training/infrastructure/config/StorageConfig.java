@@ -13,9 +13,7 @@ import java.util.Map;
 public class StorageConfig {
 
     @Bean
-    public Map<Long, Trainee> traineeStorage(){
-        return new HashMap<>();
-    }
+    public Map<Long, Trainee> traineeStorage(){ return new HashMap<>(); }
 
     @Bean
     public Map<Long, Trainer> trainerStorage(){
