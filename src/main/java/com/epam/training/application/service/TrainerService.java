@@ -11,7 +11,14 @@ import java.util.Optional;
 
 @Service
 public class TrainerService implements TrainerUseCase {
+
     private TrainerDao trainerDao;
+    private UserCredentialsService userCredentialsService;
+
+    @Autowired
+    public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
+        this.userCredentialsService = userCredentialsService;
+    }
 
     @Autowired
     public void setTrainerDao(TrainerDao trainerDao) {
@@ -21,12 +28,23 @@ public class TrainerService implements TrainerUseCase {
     @Override
     public Trainer create(Trainer trainer) {
         TrainerValidationService.validateTrainer(trainer);
+        userCredentialsService.generateCredentials(trainer);
         return trainerDao.create(trainer);
     }
 
     @Override
     public Trainer update(Trainer trainer) {
         TrainerValidationService.validateTrainer(trainer);
+
+        Trainer existingTrainer = trainerDao
+                .select(trainer.getTrainerId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Trainer not found"));
+
+        userCredentialsService.updateCredentials(existingTrainer, trainer);
+
+        trainer.setUserId(existingTrainer.getUserId());
+
         return trainerDao.update(trainer);
     }
 

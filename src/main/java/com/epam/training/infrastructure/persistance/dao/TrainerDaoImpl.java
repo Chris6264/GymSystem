@@ -41,4 +41,11 @@ public class TrainerDaoImpl implements TrainerDao {
     public Optional<Trainer> select(Long id) {
         return Optional.ofNullable(storage.get(id));
     }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        return storage.values()
+                .stream()
+                .anyMatch(trainer -> username.equals(trainer.getUserName()));
+    }
 }
