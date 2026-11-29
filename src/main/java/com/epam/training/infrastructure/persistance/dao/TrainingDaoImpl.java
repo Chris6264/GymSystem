@@ -2,26 +2,28 @@ package com.epam.training.infrastructure.persistance.dao;
 
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.domain.model.Training;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
-
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @Repository
 public class TrainingDaoImpl implements TrainingDao {
 
     private Map<Long, Training> storage;
 
     @Autowired
-    public void setStorage(@Qualifier("trainingStorage") Map<Long, Training> storage) {
-        this.storage = storage;
-    }
+    public void setStorage(@Qualifier("trainingStorage") Map<Long, Training> storage) { this.storage = storage; }
 
     @Override
     public Training create(Training training) {
-        if(storage.putIfAbsent(training.getTrainingId(),training) != null) {
+        Long id = training.getTrainingId();
+
+        if (storage.putIfAbsent(id, training) != null) {
+            log.warn("Training already exists. ID: {}", id);
             throw new IllegalArgumentException("Training already exists");
         }
 

@@ -5,10 +5,12 @@ import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TrainerValidationService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class TrainerService implements TrainerUseCase {
 
@@ -27,30 +29,52 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     public Trainer create(Trainer trainer) {
+        log.debug("Trainer creation requested");
+
         TrainerValidationService.validateTrainer(trainer);
+
         userCredentialsService.generateCredentials(trainer);
-        return trainerDao.create(trainer);
+
+        Trainer createdTrainer = trainerDao.create(trainer);
+
+        log.info("Trainer created successfully. ID: {}", createdTrainer.getTrainerId());
+
+        return createdTrainer;
     }
 
     @Override
     public Trainer update(Trainer trainer) {
+        log.debug("Trainer update requested");
+
         TrainerValidationService.validateTrainer(trainer);
 
         Trainer existingTrainer = trainerDao
                 .select(trainer.getTrainerId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Trainer not found"));
+                .orElseThrow(() -> {log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
+                    return new IllegalArgumentException("Trainer not found");
+                });
 
         userCredentialsService.updateCredentials(existingTrainer, trainer);
 
         trainer.setUserId(existingTrainer.getUserId());
 
-        return trainerDao.update(trainer);
+        Trainer updatedTrainer = trainerDao.update(trainer);
+
+        log.info("Trainer updated successfully. ID: {}", updatedTrainer.getTrainerId());
+
+        return updatedTrainer;
     }
 
     @Override
     public Optional<Trainer> select(Long id) {
+        log.debug("Searching trainer. ID: {}", id);
+
         IdValidationService.validateId(id, "Trainer ID");
-        return trainerDao.select(id);
+
+        Optional<Trainer> trainer = trainerDao.select(id);
+
+        log.debug("Trainer search completed. ID: {}, found: {}", id, trainer.isPresent());
+
+        return trainer;
     }
 }
