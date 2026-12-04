@@ -2,6 +2,7 @@ package com.epam.training.application.service;
 
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
+import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TraineeValidationService;
@@ -15,6 +16,7 @@ import java.util.Optional;
 public class TraineeService implements TraineeUseCase {
 
     private TraineeDao traineeDao;
+    private TrainingDao trainingDao;
     private UserCredentialsService userCredentialsService;
 
     @Autowired
@@ -24,6 +26,9 @@ public class TraineeService implements TraineeUseCase {
 
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao) { this.traineeDao = traineeDao; }
+
+    @Autowired
+    public void setTrainingDao(TrainingDao trainingDao) { this.trainingDao = trainingDao; }
 
     @Override
     public Trainee create(Trainee trainee) {
@@ -69,9 +74,16 @@ public class TraineeService implements TraineeUseCase {
 
         IdValidationService.validateId(id, "Trainee ID");
 
+        if (traineeDao.select(id).isEmpty()) {
+            log.warn("Cannot delete trainee. ID: {} not found", id);
+            throw new IllegalArgumentException("Trainee not found");
+        }
+
+        trainingDao.deleteByTraineeId(id);
+
         traineeDao.delete(id);
 
-        log.info("Trainee deleted successfully. ID: {}", id);
+        log.info("Trainee and associated trainings deleted successfully. ID: {}", id);
     }
 
     @Override

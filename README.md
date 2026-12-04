@@ -3,8 +3,8 @@
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Spring Framework](https://img.shields.io/badge/Spring%20Framework-7.1.0-6DB33F)
 ![Maven](https://img.shields.io/badge/Build-Maven-C71A36)
-![Tests](https://img.shields.io/badge/Tests-119%20passed-brightgreen)
-![Line Coverage](https://img.shields.io/badge/Line%20Coverage-94.36%25-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-127%20passed-brightgreen)
+![Baseline Line Coverage](https://img.shields.io/badge/Baseline%20Line%20Coverage-94.36%25-brightgreen)
 
 A Spring-based Gym CRM system developed as part of the **EPAM Java Specialization Program — Spring Core**. The application manages trainer profiles, trainee profiles, and training sessions using in-memory storage, automatic credential generation, and a hexagonal architecture.
 
@@ -16,7 +16,7 @@ The project demonstrates dependency injection, inversion of control, bean lifecy
 |---|:---:|:---:|:---:|
 | Create | Yes | Yes | Yes |
 | Update | Yes | Yes | — |
-| Delete | — | Yes | — |
+| Delete | — | Yes | Cascade only |
 | Select by ID | Yes | Yes | Yes |
 
 - Independent in-memory storage for each entity type.
@@ -24,8 +24,20 @@ The project demonstrates dependency injection, inversion of control, bean lifecy
 - Unique username generation across trainer and trainee profiles.
 - Random 10-character password generation using `SecureRandom`.
 - Input validation and exception handling.
+- Referential integrity checks when creating training sessions.
+- Cascade deletion of training sessions associated with a deleted trainee.
 - Structured application logging with SLF4J and Logback.
-- Automated unit tests and code coverage reporting with JaCoCo.
+- Automated unit tests, application startup smoke testing, and code coverage reporting with JaCoCo.
+
+## Business Rules
+
+- Training creation validates domain attributes and checks that both the referenced trainer and trainee exist before persistence.
+- Invalid references cause an `IllegalArgumentException`; no training is created.
+- Trainee deletion validates the identifier and checks that the trainee exists before modifying storage.
+- Associated training sessions are removed by `traineeId` before the trainee profile is deleted. Unrelated training sessions are preserved.
+- If training deletion fails, the trainee deletion is not attempted.
+
+`TrainingService` and `TraineeService` coordinate these operations through DAO interfaces. Each DAO remains responsible for its own storage. The current sequential in-memory implementation does not provide transactional atomicity, rollback, or concurrency guarantees.
 
 ## Architecture
 
@@ -107,6 +119,7 @@ gym-system/
 │   │       └── logback.xml
 │   └── test/
 │       └── java/com/epam/training/
+│           ├── MainTest.java
 │           ├── application/
 │           ├── domain/
 │           ├── infrastructure/
@@ -187,6 +200,13 @@ Passwords are generated using `SecureRandom` and contain 10 characters. During p
 
 This credential mechanism is intended for the educational, sequential in-memory module. A production implementation would require password hashing and atomic uniqueness enforcement.
 
+## Security Considerations
+
+- `data/initial_data.json` contains synthetic, explicitly identifiable demonstration passwords (`DemoTrn` and `DemoTre` prefixes) for development and testing only.
+- Never replace sample passwords with real credentials or reuse demonstration passwords in real accounts.
+- Passwords are not intentionally included in application logs.
+- Plaintext sample passwords are not suitable for production. A production implementation must use secure password hashing and appropriate authentication mechanisms.
+
 ## Logging
 
 Logging is configured through `src/main/resources/logback.xml` using SLF4J and Logback.
@@ -217,6 +237,15 @@ The test suite uses JUnit Jupiter and Mockito to verify application services, do
 
 Tests are designed around the Arrange–Act–Assert pattern and the FIRST principles: Fast, Independent, Repeatable, Self-validating, and Timely. Dependencies are mocked where appropriate, while persistence adapters are tested with real in-memory maps and storage initialization uses controlled test files.
 
+### Mentor feedback regression tests
+
+| Test class | Coverage focus |
+|---|---|
+| `TrainingServiceTest` | Valid and missing trainer/trainee references; no persistence when validation fails. |
+| `TrainingDaoImplTest` | Deletion of multiple associated trainings, preservation of unrelated records, and empty or unmatched storage. |
+| `TraineeServiceTest` | Deletion order, missing trainees, invalid IDs, and failure propagation when training deletion fails. |
+| `MainTest` | Application startup smoke test invoking `Main.main` and checking that no exception escapes. |
+
 ### Run tests
 
 ```bash
@@ -235,9 +264,9 @@ Open `target/site/jacoco/index.html` in your browser. On macOS:
 open target/site/jacoco/index.html
 ```
 
-### Test results
+### Test results and baseline coverage
 
-The recorded test suite completed with **119 passing tests**. The final JaCoCo report exceeds the required minimum line coverage of 80%.
+The updated test suite completed with **127 passing tests**, up from 119 before the mentor feedback changes. The baseline JaCoCo report exceeds the required minimum line coverage of 80%. Updated coverage figures are pending verification with a fresh Maven report.
 
 | Metric | Covered / Total | Coverage |
 |---|---:|---:|
@@ -247,4 +276,4 @@ The recorded test suite completed with **119 passing tests**. The final JaCoCo r
 | Methods | 88 / 98 | 89.80% |
 | Classes | 23 / 24 | 95.83% |
 
-Application services, facade, DAO adapters, storage initialization, and configuration achieved 100% instruction coverage in the final report. Coverage figures are based on the recorded JaCoCo report and may change as the project evolves.
+Application services, facade, DAO adapters, storage initialization, and configuration achieved 100% instruction coverage in the baseline report. `Main.java` had 0 of 7 lines covered in that report. A startup smoke test has since been added; its coverage must be verified by regenerating the report. The figures above are historical baseline values, not measurements of the revised implementation.

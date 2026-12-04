@@ -6,7 +6,7 @@
       "firstName": "John",
       "lastName": "Smith",
       "userName": "John.Smith",
-      "password": "K8mP2xL9qR",
+      "password": "DemoTrn001",
       "active": true,
       "specialization": {
         "trainingTypeId": 1,
@@ -19,7 +19,7 @@
       "firstName": "Emma",
       "lastName": "Johnson",
       "userName": "Emma.Johnson",
-      "password": "T4nB7wQ2sM",
+      "password": "DemoTrn002",
       "active": true,
       "specialization": {
         "trainingTypeId": 2,
@@ -32,7 +32,7 @@
       "firstName": "Michael",
       "lastName": "Brown",
       "userName": "Michael.Brown",
-      "password": "Y6rC3zH8vN",
+      "password": "DemoTrn003",
       "active": true,
       "specialization": {
         "trainingTypeId": 3,
@@ -47,7 +47,7 @@
       "firstName": "Daniel",
       "lastName": "Wilson",
       "userName": "Daniel.Wilson",
-      "password": "A7kD4mX9pS",
+      "password": "DemoTre001",
       "active": true,
       "dateOfBirth": "2000-05-15",
       "address": "123 Main Street"
@@ -58,7 +58,7 @@
       "firstName": "Sophia",
       "lastName": "Davis",
       "userName": "Sophia.Davis",
-      "password": "F3hJ8qV5nL",
+      "password": "DemoTre002",
       "active": true,
       "dateOfBirth": "1998-09-22",
       "address": "456 Oak Street"
@@ -69,7 +69,7 @@
       "firstName": "Carlos",
       "lastName": "Rodriguez",
       "userName": "Carlos.Rodriguez",
-      "password": "G9bR2tW6cK",
+      "password": "DemoTre003",
       "active": true,
       "dateOfBirth": "2002-03-10",
       "address": "789 Pine Street"
@@ -80,7 +80,7 @@
       "firstName": "Olivia",
       "lastName": "Taylor",
       "userName": "Olivia.Taylor",
-      "password": "Z5sE7uM4jP",
+      "password": "DemoTre004",
       "active": false,
       "dateOfBirth": "1995-12-08",
       "address": "321 Maple Street"
