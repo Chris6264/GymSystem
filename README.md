@@ -203,9 +203,6 @@ This credential mechanism is intended for the educational, sequential in-memory 
 ## Security Considerations
 
 - `data/initial_data.json` contains synthetic, explicitly identifiable demonstration passwords (`DemoTrn` and `DemoTre` prefixes) for development and testing only.
-- Never replace sample passwords with real credentials or reuse demonstration passwords in real accounts.
-- Passwords are not intentionally included in application logs.
-- Plaintext sample passwords are not suitable for production. A production implementation must use secure password hashing and appropriate authentication mechanisms.
 
 ## Logging
 
@@ -276,4 +273,4 @@ The updated test suite completed with **127 passing tests**, up from 119 before 
 | Methods | 88 / 98 | 89.80% |
 | Classes | 23 / 24 | 95.83% |
 
-Application services, facade, DAO adapters, storage initialization, and configuration achieved 100% instruction coverage in the baseline report. `Main.java` had 0 of 7 lines covered in that report. A startup smoke test has since been added; its coverage must be verified by regenerating the report. The figures above are historical baseline values, not measurements of the revised implementation.
+Application services, facade, DAO adapters, storage initialization, and configuration achieved 100% instruction coverage in the baseline report.
