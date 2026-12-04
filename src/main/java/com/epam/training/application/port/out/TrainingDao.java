@@ -6,4 +6,5 @@ import java.util.Optional;
 public interface TrainingDao {
     Training create(Training training);
     Optional<Training> select(Long id);
+    void deleteByTraineeId(Long traineeId);
 }
