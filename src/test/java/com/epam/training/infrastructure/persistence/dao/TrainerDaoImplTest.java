@@ -1,7 +1,6 @@
-package com.epam.training.infrastructure.persistance.dao;
+package com.epam.training.infrastructure.persistence.dao;
 
 import com.epam.training.domain.model.Trainer;
-import com.epam.training.domain.model.User;
 import com.epam.training.support.TestData;
 import java.util.HashMap;
 import java.util.Map;
