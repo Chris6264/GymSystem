@@ -1,4 +1,4 @@
-package com.epam.training.infrastructure.persistance.dao;
+package com.epam.training.infrastructure.persistence.dao;
 
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
