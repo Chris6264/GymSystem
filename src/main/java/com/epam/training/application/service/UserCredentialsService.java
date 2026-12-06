@@ -1,7 +1,7 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.port.out.TraineeDao;
-import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.application.port.out.PasswordEncoder;
+import com.epam.training.application.port.out.UserDao;
 import com.epam.training.domain.model.User;
 import com.epam.training.domain.service.UserCredentialsGenerator;
 import lombok.extern.slf4j.Slf4j;
@@ -13,35 +13,40 @@ import java.util.Objects;
 @Service
 public class UserCredentialsService {
 
-    private TrainerDao trainerDao;
-    private TraineeDao traineeDao;
+    private UserDao userDao;
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
-        this.trainerDao = trainerDao;
-    }
+    public void setUserDao(UserDao userDao) { this.userDao = userDao; }
 
     @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
     }
 
-    public void generateCredentials(User user) {
-        log.debug("Credentials generation requested. User ID: {}", user.getUserId());
+    public String generateCredentials(User user) {
+
+        log.debug("Credentials generation requested");
+
+        String rawPassword = UserCredentialsGenerator.generatePassword();
 
         user.setUserName(generateUniqueUserName(user));
-        user.setPassword(UserCredentialsGenerator.generatePassword());
 
-        log.debug("Credentials generated successfully. User ID: {}", user.getUserId());
+        user.setPassword(passwordEncoder.encode(rawPassword));
+
+        log.debug("Credentials generated successfully");
+
+        return rawPassword;
     }
 
     private String generateUniqueUserName(User user) {
+
         String baseUserName = UserCredentialsGenerator.generateUserName(user.getFirstName(), user.getLastName());
 
         String userName = baseUserName;
         int counter = 1;
 
-        while (trainerDao.existsByUsername(userName) || traineeDao.existsByUsername(userName)) {
+        while (userDao.existsByUsername(userName)) {
             userName = baseUserName + counter;
             counter++;
         }

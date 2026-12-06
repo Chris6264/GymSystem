@@ -27,6 +27,7 @@
         <postgresql.version>42.7.15</postgresql.version>
         <hikaricp.version>7.1.0</hikaricp.version>
         <dotenv.version>3.2.0</dotenv.version>
+        <spring-security.version>7.2.0</spring-security.version>
     </properties>
 
     <dependencies>
@@ -148,6 +149,12 @@
             <groupId>io.github.cdimascio</groupId>
             <artifactId>dotenv-java</artifactId>
             <version>${dotenv.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+            <version>${spring-security.version}</version>
         </dependency>
     </dependencies>
 
