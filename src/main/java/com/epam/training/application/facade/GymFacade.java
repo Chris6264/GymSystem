@@ -1,9 +1,6 @@
 package com.epam.training.application.facade;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TraineeProfileUpdate;
-import com.epam.training.application.dto.TrainerProfileUpdate;
+import com.epam.training.application.dto.*;
 import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.in.TrainerUseCase;
@@ -12,6 +9,8 @@ import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Training;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -54,12 +53,12 @@ public class GymFacade {
         return trainerUseCase.select(request);
     }
 
-    public Training createTraining(Training training) {
-        return trainingUseCase.create(training);
+    public Optional<Training> selectTraining(AuthenticationRequest request, Long trainingId) {
+        return trainingUseCase.select(request, trainingId);
     }
 
-    public Optional<Training> selectTraining(Long id) {
-        return trainingUseCase.select(id);
+    public Training createTraining(AuthenticationRequest request, TrainingCreationRequest training) {
+        return trainingUseCase.create(request, training);
     }
 
     public boolean authenticateTrainer(String username, String password) {
@@ -92,5 +91,13 @@ public class GymFacade {
 
     public void deactivateTrainee(AuthenticationRequest request) {
         traineeUseCase.deactivate(request);
+    }
+
+    public List<Training> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria) {
+        return trainingUseCase.getTraineeTrainings(request, criteria);
+    }
+
+    public List<Training> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
+        return trainingUseCase.getTrainerTrainings(request, criteria);
     }
 }

@@ -1,17 +1,30 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
+import com.epam.training.application.dto.TraineeTrainingCriteria;
+import com.epam.training.application.dto.TrainerTrainingCriteria;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.domain.model.Training;
 import com.epam.training.infrastructure.persistence.entity.TraineeEntity;
 import com.epam.training.infrastructure.persistence.entity.TrainerEntity;
 import com.epam.training.infrastructure.persistence.entity.TrainingEntity;
 import com.epam.training.infrastructure.persistence.entity.TrainingTypeEntity;
+import com.epam.training.infrastructure.persistence.entity.UserEntity;
 import com.epam.training.infrastructure.persistence.mapper.TrainingMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Expression;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Slf4j
@@ -44,6 +57,81 @@ public class JpaTrainingDao implements TrainingDao {
         return Optional.ofNullable(entityManager.find(TrainingEntity.class, id)) .map(TrainingMapper::toDomain);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Training> findByTraineeUsername(String username, TraineeTrainingCriteria criteria) {
+
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+
+        CriteriaQuery<TrainingEntity> query = cb.createQuery(TrainingEntity.class);
+
+        Root<TrainingEntity> root = query.from(TrainingEntity.class);
+
+        Join<TrainingEntity, TraineeEntity> trainee = root.join("trainee");
+
+        Join<TraineeEntity, UserEntity> traineeUser = trainee.join("user");
+
+        List<Predicate> predicates = new ArrayList<>();
+
+        predicates.add(cb.equal(traineeUser.get("userName"), username));
+
+        addDatePredicates(cb, root, predicates, criteria.fromDate(), criteria.toDate());
+
+        if (criteria.trainerName() != null) {
+
+            Join<TrainingEntity, TrainerEntity> trainer = root.join("trainer");
+
+            Join<TrainerEntity, UserEntity> trainerUser = trainer.join("user");
+
+            predicates.add(buildNamePredicate(cb, trainerUser, criteria.trainerName()));
+        }
+
+        if (criteria.trainingTypeId() != null) {
+
+            Join<TrainingEntity, TrainingTypeEntity> trainingType = root.join("trainingType");
+
+            predicates.add(cb.equal(trainingType.get("trainingTypeId"), criteria.trainingTypeId()));
+        }
+
+        log.debug("Searching trainee trainings");
+
+        return executeTrainingQuery(cb, query, root, predicates);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Training> findByTrainerUsername(String username, TrainerTrainingCriteria criteria) {
+
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+
+        CriteriaQuery<TrainingEntity> query = cb.createQuery(TrainingEntity.class);
+
+        Root<TrainingEntity> root = query.from(TrainingEntity.class);
+
+        Join<TrainingEntity, TrainerEntity> trainer = root.join("trainer");
+
+        Join<TrainerEntity, UserEntity> trainerUser = trainer.join("user");
+
+        List<Predicate> predicates = new ArrayList<>();
+
+        predicates.add(cb.equal(trainerUser.get("userName"), username));
+
+        addDatePredicates(cb, root, predicates, criteria.fromDate(), criteria.toDate());
+
+        if (criteria.traineeName() != null) {
+
+            Join<TrainingEntity, TraineeEntity> trainee = root.join("trainee");
+
+            Join<TraineeEntity, UserEntity> traineeUser = trainee.join("user");
+
+            predicates.add(buildNamePredicate(cb, traineeUser, criteria.traineeName()));
+        }
+
+        log.debug("Searching trainer trainings");
+
+        return executeTrainingQuery(cb, query, root, predicates);
+    }
+
     private <T> T findRequired(Class<T> entityClass, Long id){
 
         T entity = entityManager.find(entityClass, id);
@@ -54,5 +142,51 @@ public class JpaTrainingDao implements TrainingDao {
         }
 
         return entity;
+    }
+
+    private void addDatePredicates(CriteriaBuilder cb, Root<TrainingEntity> root, List<Predicate> predicates, LocalDate fromDate, LocalDate toDate) {
+        if (fromDate != null) predicates.add(cb.greaterThanOrEqualTo(root.get("trainingDate"), fromDate));
+
+        if (toDate != null) predicates.add(cb.lessThanOrEqualTo(root.get("trainingDate"), toDate));
+    }
+
+    private Predicate buildNamePredicate(CriteriaBuilder cb, Join<?, UserEntity> user, String name) {
+
+        Expression<String> fullName = cb.concat(cb.concat(user.get("firstName"), " "), user.get("lastName"));
+
+        String pattern = "%" + name
+                .strip()
+                .toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+                + "%";
+
+        return cb.like(cb.lower(fullName), pattern, '\\');
+    }
+
+    private List<Training> executeTrainingQuery(CriteriaBuilder cb, CriteriaQuery<TrainingEntity> query, Root<TrainingEntity> root, List<Predicate> predicates) {
+
+        root.fetch("trainee");
+        root.fetch("trainer");
+        root.fetch("trainingType");
+
+        query.select(root)
+                .where(predicates.toArray(Predicate[]::new))
+                .orderBy(
+                        cb.desc(root.get("trainingDate")),
+                        cb.desc(root.get("trainingId"))
+                );
+
+        List<Training> result = entityManager
+                .createQuery(query)
+                .getResultList()
+                .stream()
+                .map(TrainingMapper::toDomain)
+                .toList();
+
+        log.debug("Training search completed. Results: {}", result.size());
+
+        return result;
     }
 }

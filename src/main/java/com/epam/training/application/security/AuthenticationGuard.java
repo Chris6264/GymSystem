@@ -15,6 +15,16 @@ public class AuthenticationGuard {
         this.authenticationUseCase = authenticationUseCase;
     }
 
+    public void requireUser(AuthenticationRequest request) {
+
+        if (request == null) denyAccess();
+
+        boolean authenticated = authenticationUseCase.authenticateTrainer(request.username(), request.password())
+                        || authenticationUseCase.authenticateTrainee(request.username(), request.password());
+
+        if (!authenticated) denyAccess();
+    }
+
     public void requireTrainer(AuthenticationRequest request) {
         if (request == null || !authenticationUseCase.authenticateTrainer(request.username(), request.password())) {
             denyAccess();
