@@ -1,5 +1,6 @@
 package com.epam.training.application.service;
 
+import com.epam.training.application.dto.ProfileCreationResult;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
@@ -30,19 +31,21 @@ public class TraineeService implements TraineeUseCase {
     }
 
     @Override
-    public Trainee create(Trainee trainee) {
+    public ProfileCreationResult<Trainee> create(Trainee trainee) {
 
         log.debug("Trainee creation requested");
 
         TraineeValidationService.validateForCreation(trainee);
 
-        userCredentialsService.generateCredentials(trainee);
+        String initialPassword = userCredentialsService.generateCredentials(trainee);
 
         Trainee createdTrainee = traineeDao.create(trainee);
 
-        log.debug("Trainee created. ID: {}", createdTrainee.getTraineeId());
+        createdTrainee.setPassword(null);
 
-        return createdTrainee;
+        log.debug("Trainee created. Trainee ID: {}", createdTrainee.getTraineeId());
+
+        return new ProfileCreationResult<>(createdTrainee, initialPassword);
     }
 
     @Override

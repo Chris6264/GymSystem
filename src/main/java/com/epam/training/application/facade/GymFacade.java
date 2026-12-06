@@ -1,5 +1,7 @@
 package com.epam.training.application.facade;
 
+import com.epam.training.application.dto.ProfileCreationResult;
+import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.in.TrainerUseCase;
 import com.epam.training.application.port.in.TrainingUseCase;
@@ -14,14 +16,16 @@ public class GymFacade {
     private final TraineeUseCase traineeUseCase;
     private final TrainerUseCase trainerUseCase;
     private final TrainingUseCase trainingUseCase;
+    private final AuthenticationUseCase authenticationUseCase;
 
-    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase) {
+    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase, AuthenticationUseCase authenticationUseCase) {
         this.traineeUseCase = traineeUseCase;
         this.trainerUseCase = trainerUseCase;
         this.trainingUseCase = trainingUseCase;
+        this.authenticationUseCase = authenticationUseCase;
     }
 
-    public Trainee createTrainee(Trainee trainee) {
+    public ProfileCreationResult createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
     }
 
@@ -37,7 +41,7 @@ public class GymFacade {
         return traineeUseCase.select(id);
     }
 
-    public Trainer createTrainer(Trainer trainer) {
+    public ProfileCreationResult createTrainer(Trainer trainer) {
         return trainerUseCase.create(trainer);
     }
 
@@ -55,5 +59,21 @@ public class GymFacade {
 
     public Optional<Training> selectTraining(Long id) {
         return trainingUseCase.select(id);
+    }
+
+    public boolean authenticateTrainer(String username, String password) {
+        return authenticationUseCase.authenticateTrainer(username, password);
+    }
+
+    public boolean authenticateTrainee(String username, String password) {
+        return authenticationUseCase.authenticateTrainee(username, password);
+    }
+
+    public void changeTrainerPassword(String username, String currentPassword, String newPassword) {
+        authenticationUseCase.changeTrainerPassword(username, currentPassword, newPassword);
+    }
+
+    public void changeTraineePassword(String username, String currentPassword, String newPassword) {
+        authenticationUseCase.changeTraineePassword(username, currentPassword, newPassword);
     }
 }
