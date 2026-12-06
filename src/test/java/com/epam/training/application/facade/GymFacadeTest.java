@@ -1,5 +1,12 @@
 package com.epam.training.application.facade;
 
+import com.epam.training.application.dto.TrainingCreationRequest;
+import com.epam.training.application.dto.TraineeTrainingCriteria;
+import com.epam.training.application.dto.TrainerTrainingCriteria;
+import com.epam.training.application.dto.TrainerAssignmentRequest;
+import java.util.List;
+import java.util.Set;
+
 import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
 import com.epam.training.application.dto.TraineeProfileUpdate;
@@ -231,15 +238,17 @@ class GymFacadeTest {
 
         Training entity = TestData.training();
 
-        when(trainingService.create(entity))
+        var request = new AuthenticationRequest(USERNAME, PASSWORD);
+        var creation = new TrainingCreationRequest("Other.User", entity.getTrainingName(), entity.getTrainingType().getTrainingTypeId(), entity.getTrainingDate(), entity.getTrainingDuration());
+        when(trainingService.create(request, creation))
                 .thenReturn(entity);
 
         assertSame(
                 entity,
-                facade.createTraining(entity)
+                facade.createTraining(request, creation)
         );
 
-        verify(trainingService).create(entity);
+        verify(trainingService).create(request, creation);
     }
 
     @Test
@@ -247,15 +256,16 @@ class GymFacadeTest {
 
         Training entity = TestData.training();
 
-        when(trainingService.select(1L))
+        var request = new AuthenticationRequest(USERNAME, PASSWORD);
+        when(trainingService.select(request, 1L))
                 .thenReturn(Optional.of(entity));
 
         assertSame(
                 entity,
-                facade.selectTraining(1L).orElseThrow()
+                facade.selectTraining(request, 1L).orElseThrow()
         );
 
-        verify(trainingService).select(1L);
+        verify(trainingService).select(request, 1L);
     }
 
     // Authentication operations
@@ -353,4 +363,32 @@ class GymFacadeTest {
                 NEW_PASSWORD
         );
     }
+
+    @Test void activateTrainerDelegates() { var r = new AuthenticationRequest(USERNAME, PASSWORD); facade.activateTrainer(r); verify(trainerService).activate(r); }
+    @Test void deactivateTrainerDelegates() { var r = new AuthenticationRequest(USERNAME, PASSWORD); facade.deactivateTrainer(r); verify(trainerService).deactivate(r); }
+    @Test void activateTraineeDelegates() { var r = new AuthenticationRequest(USERNAME, PASSWORD); facade.activateTrainee(r); verify(traineeService).activate(r); }
+    @Test void deactivateTraineeDelegates() { var r = new AuthenticationRequest(USERNAME, PASSWORD); facade.deactivateTrainee(r); verify(traineeService).deactivate(r); }
+    @Test void traineeTrainingsDelegate() {
+        var r = new AuthenticationRequest(USERNAME, PASSWORD); var c = new TraineeTrainingCriteria(null,null,null,null);
+        List<Training> result = List.of(TestData.training());
+        when(trainingService.getTraineeTrainings(r,c)).thenReturn(result);
+        assertSame(result, facade.getTraineeTrainings(r,c)); verify(trainingService).getTraineeTrainings(r,c);
+    }
+    @Test void trainerTrainingsDelegate() {
+        var r = new AuthenticationRequest(USERNAME, PASSWORD); var c = new TrainerTrainingCriteria(null,null,null);
+        List<Training> result = List.of(TestData.training());
+        when(trainingService.getTrainerTrainings(r,c)).thenReturn(result);
+        assertSame(result, facade.getTrainerTrainings(r,c)); verify(trainingService).getTrainerTrainings(r,c);
+    }
+    @Test void unassignedTrainersDelegate() {
+        var r = new AuthenticationRequest(USERNAME,PASSWORD); List<Trainer> result = List.of(TestData.trainer());
+        when(traineeService.getUnassignedTrainers(r)).thenReturn(result);
+        assertSame(result, facade.getUnassignedTrainers(r)); verify(traineeService).getUnassignedTrainers(r);
+    }
+    @Test void assignmentUpdateDelegates() {
+        var r = new AuthenticationRequest(USERNAME,PASSWORD); var a = new TrainerAssignmentRequest(Set.of("Jane.Smith"));
+        List<Trainer> result = List.of(TestData.trainer()); when(traineeService.updateTrainers(r,a)).thenReturn(result);
+        assertSame(result, facade.updateTraineeTrainers(r,a)); verify(traineeService).updateTrainers(r,a);
+    }
+
 }

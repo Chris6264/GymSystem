@@ -6,6 +6,7 @@ import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.support.config.JpaIntegrationTestConfig;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.TestInstance;
 
@@ -17,7 +18,7 @@ import javax.sql.DataSource;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractJpaIntegrationTest {
 
-    private AnnotationConfigApplicationContext context;
+    protected AnnotationConfigApplicationContext context;
 
     protected TrainerDao trainerDao;
     protected TraineeDao traineeDao;
@@ -40,6 +41,17 @@ public abstract class AbstractJpaIntegrationTest {
         );
 
         initializeTrainingTypes();
+    }
+
+    @BeforeEach
+    protected void clearTestData() {
+        if (!"gym_system_test".equals(jdbcTemplate.queryForObject("SELECT current_database()", String.class))) {
+            throw new IllegalStateException("Refusing to truncate a non-test database");
+        }
+        jdbcTemplate.execute("""
+                TRUNCATE TABLE public.users, public.trainers, public.trainees,
+                    public.trainings, public.trainee_trainers RESTART IDENTITY
+                """);
     }
 
     @AfterAll

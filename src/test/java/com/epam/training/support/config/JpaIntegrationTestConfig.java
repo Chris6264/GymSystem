@@ -1,9 +1,11 @@
 package com.epam.training.support.config;
 
-import com.epam.training.infrastructure.config.JpaConfig;
-import com.epam.training.infrastructure.persistence.dao.jpa.JpaTrainerDao;
-import com.epam.training.infrastructure.persistence.dao.jpa.JpaTraineeDao;
-import com.epam.training.infrastructure.persistence.dao.jpa.JpaTrainingDao;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.BeanInitializationException;
+import javax.sql.DataSource;
+import java.sql.SQLException;
+
+import com.epam.training.infrastructure.config.Config;
 
 import io.github.cdimascio.dotenv.Dotenv;
 
@@ -13,13 +15,31 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
 @Configuration
-@Import({
-        JpaConfig.class,
-        JpaTrainerDao.class,
-        JpaTraineeDao.class,
-        JpaTrainingDao.class
-})
+@Import(Config.class)
 public class JpaIntegrationTestConfig {
+
+    // Fail before the EntityManagerFactory uses the DataSource, even if external
+    // environment variables override the configuration file.
+    @Bean
+    public static BeanPostProcessor testDatabaseGuard() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof DataSource dataSource) {
+                    try (var connection = dataSource.getConnection();
+                         var statement = connection.createStatement();
+                         var result = statement.executeQuery("SELECT current_database()")) {
+                        if (!result.next() || !"gym_system_test".equals(result.getString(1))) {
+                            throw new BeanInitializationException("Refusing to use a non-test PostgreSQL database");
+                        }
+                    } catch (SQLException exception) {
+                        throw new BeanInitializationException("Cannot verify test database", exception);
+                    }
+                }
+                return bean;
+            }
+        };
+    }
 
     @Bean
     @Primary

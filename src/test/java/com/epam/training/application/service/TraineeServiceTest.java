@@ -1,5 +1,11 @@
 package com.epam.training.application.service;
 
+import com.epam.training.application.dto.TrainerAssignmentRequest;
+import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.domain.model.Trainer;
+import java.util.List;
+import java.util.Set;
+
 import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
 import com.epam.training.application.dto.TraineeProfileUpdate;
@@ -56,6 +62,9 @@ class TraineeServiceTest {
 
     @Mock
     private UserStatusService userStatusService;
+
+    @Mock
+    private TrainerDao trainerDao;
 
     @InjectMocks
     private TraineeService service;
@@ -690,17 +699,12 @@ class TraineeServiceTest {
 
         assertThrows(
                 AuthenticationException.class,
-                () -> service.delete(request)
+                () -> service.delete((AuthenticationRequest) null)
         );
 
-        verify(authenticationGuard)
-                .requireTrainee(null);
+        verify(authenticationGuard).requireTrainee(null);
 
-        verifyNoInteractions(
-                dao,
-                credentials,
-                userStatusService
-        );
+        verifyNoInteractions(dao, credentials, userStatusService);
     }
 
     // Activation / Deactivation
@@ -864,4 +868,66 @@ class TraineeServiceTest {
                 entity.getAddress()
         );
     }
+
+    @Test
+    void unassignedTrainersAreAuthenticatedAndRedacted() {
+        Trainer trainer = TestData.trainer();
+        when(trainerDao.findUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of(trainer));
+        assertEquals(List.of(trainer), service.getUnassignedTrainers(request));
+        assertNull(trainer.getPassword());
+        InOrder order = inOrder(authenticationGuard, trainerDao);
+        order.verify(authenticationGuard).requireTrainee(request);
+        order.verify(trainerDao).findUnassignedByTraineeUsername(USERNAME);
+    }
+    @Test
+    void unassignedTrainersCanBeEmpty() {
+        when(trainerDao.findUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of());
+        assertTrue(service.getUnassignedTrainers(request).isEmpty());
+    }
+    @Test
+    void unassignedTrainersRejectInvalidCredentials() {
+        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainee(request);
+        assertThrows(AuthenticationException.class, () -> service.getUnassignedTrainers(request));
+        verifyNoInteractions(trainerDao);
+    }
+    @Test
+    void assignmentUpdateDelegatesAndRedacts() {
+        Trainer trainer = TestData.trainer();
+        var assignment = new TrainerAssignmentRequest(Set.of(trainer.getUserName()));
+        when(dao.updateTrainers(USERNAME, assignment.trainerUsernames())).thenReturn(List.of(trainer));
+        assertEquals(List.of(trainer), service.updateTrainers(request, assignment));
+        assertNull(trainer.getPassword());
+        InOrder order = inOrder(authenticationGuard, dao);
+        order.verify(authenticationGuard).requireTrainee(request);
+        order.verify(dao).updateTrainers(USERNAME, assignment.trainerUsernames());
+    }
+    @Test
+    void assignmentUpdateAllowsEmptySet() {
+        when(dao.updateTrainers(USERNAME, Set.of())).thenReturn(List.of());
+        assertTrue(service.updateTrainers(request, new TrainerAssignmentRequest(Set.of())).isEmpty());
+        verify(dao).updateTrainers(USERNAME, Set.of());
+    }
+    @Test
+    void assignmentUpdateRejectsBlankUsername() {
+        assertThrows(IllegalArgumentException.class, () -> service.updateTrainers(request, new TrainerAssignmentRequest(Set.of(" "))));
+        verifyNoInteractions(dao);
+    }
+    @Test
+    void assignmentUpdateRejectsNullAssignment() {
+        assertThrows(NullPointerException.class, () -> service.updateTrainers(request, null));
+        verifyNoInteractions(dao);
+    }
+    @Test
+    void assignmentUpdateRejectsInvalidCredentials() {
+        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainee(request);
+        assertThrows(AuthenticationException.class, () -> service.updateTrainers(request, new TrainerAssignmentRequest(Set.of())));
+        verifyNoInteractions(dao);
+    }
+    @Test
+    void assignmentUpdatePropagatesPersistenceFailure() {
+        var assignment = new TrainerAssignmentRequest(Set.of("Missing.Trainer"));
+        when(dao.updateTrainers(USERNAME, assignment.trainerUsernames())).thenThrow(new IllegalArgumentException("Trainer not found"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateTrainers(request, assignment));
+    }
+
 }

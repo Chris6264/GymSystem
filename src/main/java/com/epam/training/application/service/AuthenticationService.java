@@ -72,6 +72,7 @@ public class AuthenticationService implements AuthenticationUseCase {
     }
 
     @Override
+    @Transactional
     public void changeTraineePassword(String username, String currentPassword, String newPassword) {
         changePassword(username,currentPassword,newPassword,traineeDao::existsByUsername);
     }
