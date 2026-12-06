@@ -1,6 +1,7 @@
 package com.epam.training.application.port.out;
 
 import com.epam.training.domain.model.Trainer;
+import java.util.List;
 import java.util.Optional;
 
 public interface TrainerDao {
@@ -9,4 +10,5 @@ public interface TrainerDao {
     Optional<Trainer> select(Long id);
     Optional<Trainer> selectByUsername(String username);
     boolean existsByUsername(String username);
+    List<Trainer> findUnassignedByTraineeUsername(String traineeUsername);
 }

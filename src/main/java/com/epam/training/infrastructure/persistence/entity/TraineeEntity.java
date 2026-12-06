@@ -66,12 +66,10 @@ public class TraineeEntity {
     }
 
     public void addTrainer(TrainerEntity trainer) {
-        trainers.add(trainer);
-        trainer.getTrainees().add(this);
+        if (trainers.add(trainer)) trainer.getTrainees().add(this);
     }
 
     public void removeTrainer(TrainerEntity trainer) {
-        trainers.remove(trainer);
-        trainer.getTrainees().remove(this);
+        if (trainers.remove(trainer)) trainer.getTrainees().remove(this);
     }
 }

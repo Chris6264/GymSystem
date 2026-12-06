@@ -100,4 +100,12 @@ public class GymFacade {
     public List<Training> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
         return trainingUseCase.getTrainerTrainings(request, criteria);
     }
+
+    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request) {
+        return traineeUseCase.getUnassignedTrainers(request);
+    }
+
+    public List<Trainer> updateTraineeTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
+        return traineeUseCase.updateTrainers(request, assignment);
+    }
 }

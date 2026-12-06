@@ -10,6 +10,8 @@ import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 import java.util.Optional;
 
 @Slf4j
@@ -82,6 +84,34 @@ public class JpaTrainerDao implements TrainerDao {
                 .getSingleResult();
 
         return count > 0;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Trainer> findUnassignedByTraineeUsername(String traineeUsername) {
+        List<Trainer> trainers = entityManager.createQuery("""
+            SELECT tr
+            FROM TrainerEntity tr
+            JOIN FETCH tr.user
+            JOIN FETCH tr.specialization
+            WHERE NOT EXISTS (
+                SELECT te.traineeId
+                FROM TraineeEntity te
+                JOIN te.trainers assigned
+                WHERE te.user.userName = :username
+                AND assigned.trainerId = tr.trainerId
+            )
+            ORDER BY tr.user.userName
+            """, TrainerEntity.class)
+                .setParameter("username", traineeUsername)
+                .getResultList()
+                .stream()
+                .map(TrainerMapper::toDomain)
+                .toList();
+
+        log.debug("Unassigned trainers search completed. Results: {}", trainers.size());
+
+        return trainers;
     }
 
     private TrainingTypeEntity findSpecialization(Long id) {
