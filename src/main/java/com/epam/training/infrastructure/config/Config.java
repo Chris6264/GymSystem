@@ -5,7 +5,6 @@ import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 
 @Configuration
 @ComponentScan("com.epam.training")
-@PropertySource("classpath:application.properties")
 public class Config {
 
     @Bean
