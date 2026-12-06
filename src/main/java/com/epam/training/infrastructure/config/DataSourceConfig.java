@@ -25,7 +25,7 @@ public class DataSourceConfig {
         String jdbcUrl = String.format(
                 "jdbc:postgresql://%s:%s/%s",
                 dotenv.get("DB_HOST", "localhost"),
-                dotenv.get("DB_PORT", "5433"),
+                dotenv.get("DB_PORT", "5432"),
                 requireVariable(dotenv, "DB_NAME")
         );
 
