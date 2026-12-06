@@ -1,5 +1,4 @@
 package com.epam.training.application.dto;
-import com.epam.training.domain.model.UserCredentials;
 import com.epam.training.support.TestData;
 import org.junit.jupiter.api.Test;
 import java.util.HashSet;

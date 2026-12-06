@@ -7,7 +7,7 @@ import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.UserDao;
 import com.epam.training.application.port.out.PasswordEncoder;
 
-import com.epam.training.domain.model.UserCredentials;
+import com.epam.training.application.dto.UserCredentials;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

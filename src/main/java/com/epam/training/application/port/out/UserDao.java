@@ -1,6 +1,6 @@
 package com.epam.training.application.port.out;
 
-import com.epam.training.domain.model.UserCredentials;
+import com.epam.training.application.dto.UserCredentials;
 import java.util.Optional;
 
 public interface UserDao {

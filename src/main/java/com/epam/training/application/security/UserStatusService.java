@@ -1,7 +1,7 @@
 package com.epam.training.application.security;
 
 import com.epam.training.application.port.out.UserDao;
-import com.epam.training.domain.model.UserCredentials;
+import com.epam.training.application.dto.UserCredentials;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

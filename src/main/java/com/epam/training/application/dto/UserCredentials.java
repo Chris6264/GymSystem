@@ -1,4 +1,4 @@
-package com.epam.training.domain.model;
+package com.epam.training.application.dto;
 
 public record UserCredentials( Long userId, String userName, String password, boolean active)
 {

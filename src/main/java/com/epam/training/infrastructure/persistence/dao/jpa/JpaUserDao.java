@@ -1,7 +1,7 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
 import com.epam.training.application.port.out.UserDao;
-import com.epam.training.domain.model.UserCredentials;
+import com.epam.training.application.dto.UserCredentials;
 import com.epam.training.infrastructure.persistence.entity.UserEntity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;

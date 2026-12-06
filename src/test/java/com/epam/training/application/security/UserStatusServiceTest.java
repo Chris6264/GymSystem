@@ -2,8 +2,7 @@ package com.epam.training.application.security;
 
 
 import com.epam.training.application.port.out.UserDao;
-import com.epam.training.application.security.UserStatusService;
-import com.epam.training.domain.model.UserCredentials;
+import com.epam.training.application.dto.UserCredentials;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
