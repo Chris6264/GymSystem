@@ -55,6 +55,22 @@ public class JpaTraineeDao implements TraineeDao {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Trainee> selectByUsername(String username) {
+        return entityManager.createQuery("""
+                SELECT t
+                    FROM TraineeEntity t
+                    JOIN FETCH t.user
+                    WHERE t.user.userName = :username
+                    """, TraineeEntity.class)
+                    .setParameter("username", username)
+                    .getResultList()
+                    .stream()
+                    .findFirst()
+                    .map(TraineeMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsByUsername(String username) {
         Long count = entityManager.createQuery("""
         SELECT COUNT(t)
