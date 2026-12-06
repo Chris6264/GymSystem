@@ -1,15 +1,17 @@
 package com.epam.training.application.service;
 
 import com.epam.training.application.port.out.TraineeDao;
-import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.support.TestData;
+
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -34,9 +37,6 @@ class TraineeServiceTest {
     private TraineeDao dao;
 
     @Mock
-    private TrainingDao trainingDao;
-
-    @Mock
     private UserCredentialsService credentials;
 
     @InjectMocks
@@ -49,151 +49,266 @@ class TraineeServiceTest {
         entity = TestData.trainee();
     }
 
+    // Creation
+
     @Test
     void createReturnsDaoResult() {
-        when(dao.create(entity)).thenReturn(entity);
 
-        assertSame(entity, service.create(entity));
+        Trainee newEntity = newTrainee();
 
-        verify(credentials).generateCredentials(entity);
-        verify(dao).create(entity);
-        verifyNoInteractions(trainingDao);
+        when(dao.create(newEntity)).thenReturn(entity);
+
+        assertSame(entity, service.create(newEntity));
+
+        InOrder order = inOrder(credentials, dao);
+
+        order.verify(credentials).generateCredentials(newEntity);
+        order.verify(dao).create(newEntity);
     }
 
     @Test
     void createRejectsInvalidData() {
-        entity.setFirstName("");
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(entity));
+        Trainee newEntity = newTrainee();
+        newEntity.setFirstName("");
 
-        verifyNoInteractions(dao, credentials, trainingDao);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.create(newEntity)
+        );
+
+        verifyNoInteractions(dao, credentials);
     }
 
     @Test
-    void createPropagatesDuplicate() {
-        when(dao.create(entity))
-                .thenThrow(new IllegalArgumentException("Duplicate"));
+    void createRejectsAssignedTraineeId() {
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(entity));
+        Trainee newEntity = newTrainee();
+        newEntity.setTraineeId(1L);
 
-        verify(credentials).generateCredentials(entity);
-        verify(dao).create(entity);
-        verifyNoInteractions(trainingDao);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.create(newEntity)
+        );
+
+        verifyNoInteractions(dao, credentials);
     }
+
+    @Test
+    void createRejectsAssignedUserId() {
+
+        Trainee newEntity = newTrainee();
+        newEntity.setUserId(1L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.create(newEntity)
+        );
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    @Test
+    void createPropagatesDaoException() {
+
+        Trainee newEntity = newTrainee();
+
+        IllegalStateException failure =
+                new IllegalStateException("Persistence failed");
+
+        when(dao.create(newEntity)).thenThrow(failure);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> service.create(newEntity)
+        );
+
+        assertSame(failure, exception);
+
+        verify(credentials).generateCredentials(newEntity);
+        verify(dao).create(newEntity);
+    }
+
+    @Test
+    void createRejectsNullEntity() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> service.create(null)
+        );
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    // Selection
 
     @Test
     void selectReturnsPresent() {
+
         when(dao.select(1L)).thenReturn(Optional.of(entity));
 
-        assertSame(entity, service.select(1L).orElseThrow());
+        assertSame(
+                entity,
+                service.select(1L).orElseThrow()
+        );
 
         verify(dao).select(1L);
-        verifyNoInteractions(credentials, trainingDao);
+        verifyNoInteractions(credentials);
     }
 
     @Test
     void selectReturnsEmpty() {
+
         when(dao.select(999L)).thenReturn(Optional.empty());
 
         assertTrue(service.select(999L).isEmpty());
 
         verify(dao).select(999L);
-        verifyNoInteractions(credentials, trainingDao);
+        verifyNoInteractions(credentials);
     }
 
     @ParameterizedTest
     @ValueSource(longs = {-1L, 0L})
     void selectRejectsInvalidId(Long id) {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.select(id));
 
-        verifyNoInteractions(dao, credentials, trainingDao);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.select(id)
+        );
+
+        verifyNoInteractions(dao, credentials);
     }
 
     @Test
+    void selectRejectsNullId() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.select(null)
+        );
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    // Update
+
+    @Test
     void updatePreservesOriginalUserId() {
+
         Trainee existing = TestData.trainee();
+
         entity.setUserId(99L);
 
         when(dao.select(1L)).thenReturn(Optional.of(existing));
         when(dao.update(entity)).thenReturn(entity);
 
         assertSame(entity, service.update(entity));
-        assertEquals(existing.getUserId(), entity.getUserId());
+
+        assertEquals(
+                existing.getUserId(),
+                entity.getUserId()
+        );
 
         InOrder order = inOrder(dao, credentials);
 
         order.verify(dao).select(1L);
         order.verify(credentials).updateCredentials(existing, entity);
         order.verify(dao).update(entity);
-
-        verifyNoInteractions(trainingDao);
     }
 
     @Test
     void updateRejectsMissing() {
+
         when(dao.select(1L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(entity));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.update(entity)
+        );
 
         verify(dao).select(1L);
         verify(dao, never()).update(any());
-        verifyNoInteractions(credentials, trainingDao);
+
+        verifyNoInteractions(credentials);
     }
 
     @Test
     void updateRejectsInvalidData() {
+
         entity.setFirstName("");
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(entity));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.update(entity)
+        );
 
-        verifyNoInteractions(dao, credentials, trainingDao);
+        verifyNoInteractions(dao, credentials);
     }
 
     @Test
-    void deleteRemovesAssociatedTrainingsBeforeTrainee() {
-        when(dao.select(1L)).thenReturn(Optional.of(entity));
+    void updateRejectsNullEntity() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> service.update(null)
+        );
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    @Test
+    void updateRejectsNullTraineeId() {
+
+        entity.setTraineeId(null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.update(entity)
+        );
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    // Deletion
+
+    @Test
+    void deleteDelegatesToDao() {
 
         service.delete(1L);
 
-        InOrder order = inOrder(dao, trainingDao);
-
-        order.verify(dao).select(1L);
-        order.verify(trainingDao).deleteByTraineeId(1L);
-        order.verify(dao).delete(1L);
+        verify(dao).delete(1L);
+        verify(dao, never()).select(any());
 
         verifyNoInteractions(credentials);
     }
 
     @Test
     void deleteRejectsMissingTrainee() {
-        when(dao.select(999L)).thenReturn(Optional.empty());
+
+        doThrow(new IllegalArgumentException("Trainee not found"))
+                .when(dao).delete(999L);
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> service.delete(999L)
         );
 
-        assertEquals("Trainee not found", exception.getMessage());
+        assertEquals(
+                "Trainee not found",
+                exception.getMessage()
+        );
 
-        verify(dao).select(999L);
-        verify(dao, never()).delete(any());
-        verifyNoInteractions(trainingDao, credentials);
+        verify(dao).delete(999L);
+        verifyNoInteractions(credentials);
     }
 
     @Test
-    void deleteDoesNotRemoveTraineeWhenTrainingDeletionFails() {
-        when(dao.select(1L)).thenReturn(Optional.of(entity));
+    void deletePropagatesDaoException() {
 
         IllegalStateException failure =
-                new IllegalStateException("Training deletion failed");
+                new IllegalStateException("Deletion failed");
 
-        doThrow(failure)
-                .when(trainingDao).deleteByTraineeId(1L);
+        doThrow(failure).when(dao).delete(1L);
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
@@ -202,70 +317,42 @@ class TraineeServiceTest {
 
         assertSame(failure, exception);
 
-        verify(dao).select(1L);
-        verify(trainingDao).deleteByTraineeId(1L);
-        verify(dao, never()).delete(any());
+        verify(dao).delete(1L);
         verifyNoInteractions(credentials);
     }
 
     @ParameterizedTest
     @ValueSource(longs = {-1L, 0L})
     void deleteRejectsInvalidId(Long id) {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.delete(id));
 
-        verifyNoInteractions(dao, credentials, trainingDao);
-    }
-
-    @Test
-    void selectRejectsNullId() {
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
-                () -> service.select(null)
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.delete(id)
         );
 
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
-
-        verifyNoInteractions(dao, credentials, trainingDao);
+        verifyNoInteractions(dao, credentials);
     }
 
     @Test
     void deleteRejectsNullId() {
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
+
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> service.delete(null)
         );
 
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
-
-        verifyNoInteractions(dao, credentials, trainingDao);
+        verifyNoInteractions(dao, credentials);
     }
 
-    @Test
-    void createRejectsNullEntity() {
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
-                () -> service.create(null)
-        );
+    // Test data helper
 
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
+    private Trainee newTrainee() {
 
-        verifyNoInteractions(dao, credentials, trainingDao);
-    }
+        Trainee trainee = TestData.trainee();
 
-    @Test
-    void updateRejectsNullEntity() {
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
-                () -> service.update(null)
-        );
+        trainee.setTraineeId(null);
+        trainee.setUserId(null);
 
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
-
-        verifyNoInteractions(dao, credentials, trainingDao);
+        return trainee;
     }
 }

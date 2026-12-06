@@ -1,83 +1,223 @@
 package com.epam.training.domain.service;
 
+import com.epam.training.domain.model.Training;
 import com.epam.training.support.TestData;
-import java.time.Duration;
+
 import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TrainingValidationServiceTest {
+
     @Test
     void acceptsValidEntity() {
-        assertDoesNotThrow(() -> TrainingValidationService.validateTraining(TestData.training()));
+        var entity = newTraining();
+
+        assertDoesNotThrow(
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
     void rejectsNullEntity() {
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> TrainingValidationService.validateTraining(null));
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
+        assertThrows(
+                NullPointerException.class,
+                () -> TrainingValidationService.validateForCreation(null)
+        );
     }
 
     @Test
-    void rejectsTrainingIdInvalid() {
-        var entity = TestData.training();
-        entity.setTrainingId(0L);
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+    void rejectsAssignedTrainingId() {
+        var entity = newTraining();
+        entity.setTrainingId(1L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTraineeIdInvalid() {
-        var entity = TestData.training();
+    void rejectsInvalidTraineeId() {
+        var entity = newTraining();
         entity.setTraineeId(0L);
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainerIdInvalid() {
-        var entity = TestData.training();
+    void rejectsNullTraineeId() {
+        var entity = newTraining();
+        entity.setTraineeId(null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsInvalidTrainerId() {
+        var entity = newTraining();
         entity.setTrainerId(0L);
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainingNameInvalid() {
-        var entity = TestData.training();
+    void rejectsNullTrainerId() {
+        var entity = newTraining();
+        entity.setTrainerId(null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsBlankTrainingName() {
+        var entity = newTraining();
         entity.setTrainingName("");
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainingTypeNull() {
-        var entity = TestData.training();
+    void rejectsNullTrainingName() {
+        var entity = newTraining();
+        entity.setTrainingName(null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsNullTrainingType() {
+        var entity = newTraining();
         entity.setTrainingType(null);
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> TrainingValidationService.validateTraining(entity));
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
+
+        assertThrows(
+                NullPointerException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainingDateNull() {
-        var entity = TestData.training();
+    void rejectsInvalidTrainingTypeId() {
+        var entity = newTraining();
+        entity.getTrainingType().setTrainingTypeId(0L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void acceptsTrainingTypeWithoutName() {
+        var entity = newTraining();
+        entity.getTrainingType().setTrainingTypeName(null);
+
+        assertDoesNotThrow(
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsNullTrainingDate() {
+        var entity = newTraining();
         entity.setTrainingDate(null);
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> TrainingValidationService.validateTraining(entity));
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainingDurationInvalid() {
-        var entity = TestData.training();
+    void rejectsNullTrainingDuration() {
+        var entity = newTraining();
+        entity.setTrainingDuration(null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsZeroTrainingDuration() {
+        var entity = newTraining();
         entity.setTrainingDuration(Duration.ZERO);
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
     }
 
     @Test
-    void rejectsTrainingDurationNegative() {
-        var entity = TestData.training();
+    void rejectsNegativeTrainingDuration() {
+        var entity = newTraining();
         entity.setTrainingDuration(Duration.ofMinutes(-1));
-        assertThrows(IllegalArgumentException.class, () -> TrainingValidationService.validateTraining(entity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void rejectsFractionalSecondDuration() {
+        var entity = newTraining();
+        entity.setTrainingDuration(Duration.ofMillis(1500));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void acceptsWholeSecondDuration() {
+        var entity = newTraining();
+        entity.setTrainingDuration(Duration.ofSeconds(30));
+
+        assertDoesNotThrow(
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    @Test
+    void acceptsPositiveTrainingDuration() {
+        var entity = newTraining();
+        entity.setTrainingDuration(Duration.ofHours(1));
+
+        assertDoesNotThrow(
+                () -> TrainingValidationService.validateForCreation(entity)
+        );
+    }
+
+    private Training newTraining() {
+        Training training = TestData.training();
+
+        training.setTrainingId(null);
+
+        return training;
     }
 }

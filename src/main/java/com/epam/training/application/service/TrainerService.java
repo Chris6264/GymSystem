@@ -8,10 +8,12 @@ import com.epam.training.domain.service.TrainerValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 @Slf4j
 @Service
+@Transactional
 public class TrainerService implements TrainerUseCase {
 
     private TrainerDao trainerDao;
@@ -29,28 +31,33 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     public Trainer create(Trainer trainer) {
+
         log.debug("Trainer creation requested");
 
-        TrainerValidationService.validateTrainer(trainer);
+        TrainerValidationService.validateForCreation(trainer);
 
         userCredentialsService.generateCredentials(trainer);
 
         Trainer createdTrainer = trainerDao.create(trainer);
 
-        log.info("Trainer created successfully. ID: {}", createdTrainer.getTrainerId());
+        log.debug("Trainer created. ID: {}", createdTrainer.getTrainerId());
 
         return createdTrainer;
     }
 
     @Override
     public Trainer update(Trainer trainer) {
+
         log.debug("Trainer update requested");
 
-        TrainerValidationService.validateTrainer(trainer);
+        TrainerValidationService.validateForUpdate(trainer);
 
         Trainer existingTrainer = trainerDao
                 .select(trainer.getTrainerId())
-                .orElseThrow(() -> {log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
+                .orElseThrow(() -> {
+
+                    log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
+
                     return new IllegalArgumentException("Trainer not found");
                 });
 
@@ -60,13 +67,15 @@ public class TrainerService implements TrainerUseCase {
 
         Trainer updatedTrainer = trainerDao.update(trainer);
 
-        log.info("Trainer updated successfully. ID: {}", updatedTrainer.getTrainerId());
+        log.debug("Trainer updated. ID: {}", updatedTrainer.getTrainerId());
 
         return updatedTrainer;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Trainer> select(Long id) {
+
         log.debug("Searching trainer. ID: {}", id);
 
         IdValidationService.validateId(id, "Trainer ID");
