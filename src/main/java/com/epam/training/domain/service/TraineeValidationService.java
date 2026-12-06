@@ -4,11 +4,27 @@ import com.epam.training.domain.model.Trainee;
 import java.time.LocalDate;
 
 public class TraineeValidationService {
-    public static void validateTrainee(Trainee trainee) {
 
-        UserValidationService.validateUser(trainee);
+    public static void validateForCreation(Trainee trainee) {
+
+        validateTrainee(trainee);
+
+        if (trainee.getTraineeId() != null || trainee.getUserId() != null) {
+
+            throw new IllegalArgumentException("New trainee cannot contain generated IDs");
+        }
+    }
+
+    public static void validateForUpdate(Trainee trainee) {
+
+        validateTrainee(trainee);
 
         IdValidationService.validateId(trainee.getTraineeId(), "Trainee ID");
+    }
+
+    private static void validateTrainee(Trainee trainee) {
+
+        UserValidationService.validateUser(trainee);
 
         LocalDate dateOfBirth = trainee.getDateOfBirth();
 

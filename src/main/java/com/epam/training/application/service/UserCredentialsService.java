@@ -17,10 +17,14 @@ public class UserCredentialsService {
     private TraineeDao traineeDao;
 
     @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) { this.trainerDao = trainerDao; }
+    public void setTrainerDao(TrainerDao trainerDao) {
+        this.trainerDao = trainerDao;
+    }
 
     @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) { this.traineeDao = traineeDao; }
+    public void setTraineeDao(TraineeDao traineeDao) {
+        this.traineeDao = traineeDao;
+    }
 
     public void generateCredentials(User user) {
         log.debug("Credentials generation requested. User ID: {}", user.getUserId());

@@ -1,14 +1,17 @@
 package com.epam.training.domain.service;
 
 import com.epam.training.domain.model.Training;
-
+import java.time.Duration;
 import java.util.Objects;
 
 public class TrainingValidationService {
-    public static void validateTraining(Training training) {
-        Objects.requireNonNull(training,"Training cannot be null");
+    public static void validateForCreation(Training training) {
 
-        IdValidationService.validateId(training.getTrainingId(), "Training ID");
+        Objects.requireNonNull(training, "Training cannot be null");
+
+        if (training.getTrainingId() != null) {
+            throw new IllegalArgumentException("New training cannot contain a generated ID");
+        }
 
         IdValidationService.validateId(training.getTraineeId(), "Trainee ID");
 
@@ -24,12 +27,17 @@ public class TrainingValidationService {
             throw new IllegalArgumentException("Training date cannot be null");
         }
 
-        if (training.getTrainingDuration() == null
-                || training.getTrainingDuration().isZero()
-                || training.getTrainingDuration().isNegative()) {
-            throw new IllegalArgumentException(
-                    "Training duration must be positive"
-            );
+        validateDuration(training.getTrainingDuration());
+    }
+
+    private static void validateDuration(Duration duration) {
+
+        if (duration == null || duration.isZero() || duration.isNegative()) {
+            throw new IllegalArgumentException("Training duration must be positive");
+        }
+
+        if (duration.getNano() != 0) {
+            throw new IllegalArgumentException("Training duration must use whole seconds");
         }
     }
 }

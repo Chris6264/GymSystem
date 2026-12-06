@@ -1,0 +1,81 @@
+package com.epam.training.infrastructure.persistence.dao.jpa;
+
+import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.domain.model.Trainer;
+import com.epam.training.infrastructure.persistence.entity.TrainerEntity;
+import com.epam.training.infrastructure.persistence.entity.TrainingTypeEntity;
+import com.epam.training.infrastructure.persistence.mapper.TrainerMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
+
+@Slf4j
+@Repository("jpaTrainerDao")
+@Transactional
+public class JpaTrainerDao implements TrainerDao {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public Trainer create(Trainer trainer) {
+        TrainingTypeEntity specialization = findSpecialization(trainer.getSpecialization().getTrainingTypeId());
+
+        TrainerEntity entity = TrainerMapper.toEntity(trainer, specialization);
+
+        entityManager.persist(entity);
+
+        return TrainerMapper.toDomain(entity);
+    }
+
+    @Override
+    public Trainer update(Trainer trainer) {
+
+        TrainerEntity entity = entityManager.find(TrainerEntity.class,trainer.getTrainerId());
+
+        if(entity == null) {
+            log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
+            throw new IllegalArgumentException("Trainer not found");
+        }
+
+        TrainingTypeEntity specialization = findSpecialization(trainer.getSpecialization().getTrainingTypeId());
+
+        TrainerMapper.updateEntity(trainer,entity,specialization);
+
+        return TrainerMapper.toDomain(entity);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Trainer> select(Long id) {
+        return Optional.ofNullable(entityManager.find(TrainerEntity.class,id)).map(TrainerMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsByUsername(String username) {
+        Long count = entityManager.createQuery("""
+        SELECT COUNT(t)
+        FROM TrainerEntity t
+        WHERE t.user.userName = :username
+        """,Long.class)
+                .setParameter("username",username)
+                .getSingleResult();
+
+        return count > 0;
+    }
+
+    private TrainingTypeEntity findSpecialization(Long id) {
+        TrainingTypeEntity specialization = entityManager.find(TrainingTypeEntity.class,id);
+
+        if (specialization == null) {
+            log.warn("Training type not found. ID: {}", id);
+            throw new IllegalArgumentException("Training type not found");
+        }
+
+        return specialization;
+    }
+}
