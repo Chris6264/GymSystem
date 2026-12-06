@@ -1,43 +1,53 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.port.out.TraineeDao;
-import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.application.port.out.PasswordEncoder;
+import com.epam.training.application.port.out.UserDao;
 import com.epam.training.domain.model.User;
 import com.epam.training.domain.service.UserCredentialsGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 @Slf4j
 @Service
 public class UserCredentialsService {
 
-    private TrainerDao trainerDao;
-    private TraineeDao traineeDao;
+    private UserDao userDao;
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) { this.trainerDao = trainerDao; }
+    public void setUserDao(UserDao userDao) { this.userDao = userDao; }
 
     @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) { this.traineeDao = traineeDao; }
-
-    public void generateCredentials(User user) {
-        log.debug("Credentials generation requested. User ID: {}", user.getUserId());
-
-        user.setUserName(generateUniqueUserName(user));
-        user.setPassword(UserCredentialsGenerator.generatePassword());
-
-        log.debug("Credentials generated successfully. User ID: {}", user.getUserId());
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
     }
 
-    private String generateUniqueUserName(User user) {
+    public String generateCredentials(User user) {
+
+        log.debug("Credentials generation requested");
+
+        String rawPassword = UserCredentialsGenerator.generatePassword();
+
+        user.setUserName(generateUniqueUserName(user, userDao::existsByUsername));
+
+        user.setPassword(passwordEncoder.encode(rawPassword));
+
+        log.debug("Credentials generated successfully");
+
+        return rawPassword;
+    }
+
+    private String generateUniqueUserName(User user, Predicate<String> usernameExists) {
         String baseUserName = UserCredentialsGenerator.generateUserName(user.getFirstName(), user.getLastName());
 
         String userName = baseUserName;
         int counter = 1;
 
-        while (trainerDao.existsByUsername(userName) || traineeDao.existsByUsername(userName)) {
+        while (usernameExists.test(userName)) {
+
             userName = baseUserName + counter;
             counter++;
         }
@@ -47,21 +57,15 @@ public class UserCredentialsService {
         return userName;
     }
 
-    public void updateCredentials(User existingUser, User updatedUser) {
+    public void updateCredentials(User existing, User updated) {
+        boolean nameChanged = !Objects.equals(existing.getFirstName(), updated.getFirstName()) || !Objects.equals(existing.getLastName(), updated.getLastName());
 
-        log.debug("Credentials update requested. User ID: {}", existingUser.getUserId());
+        if (nameChanged) updated.setUserName(generateUniqueUserName(updated, username -> userDao.existsByUsernameAndUserIdNot(username, existing.getUserId())));
+        else updated.setUserName(existing.getUserName());
 
-        if (hasNameChanged(existingUser, updatedUser)) {
-            log.debug("Name changed. Regenerating username. User ID: {}", existingUser.getUserId());
-            updatedUser.setUserName(generateUniqueUserName(updatedUser));
-        } else {
-            updatedUser.setUserName(existingUser.getUserName());
-            log.debug("Name unchanged. Username preserved. User ID: {}", existingUser.getUserId());
-        }
+        updated.setPassword(existing.getPassword());
 
-        updatedUser.setPassword(existingUser.getPassword());
-
-        log.debug("Credentials update completed. User ID: {}", existingUser.getUserId());
+        log.debug("User credentials processed. User ID: {}, name changed: {}", existing.getUserId(), nameChanged);
     }
 
     private boolean hasNameChanged(User existingUser, User updatedUser) {

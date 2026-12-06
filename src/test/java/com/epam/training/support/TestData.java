@@ -7,7 +7,7 @@ import com.epam.training.domain.model.TrainingType;
 import java.time.Duration;
 import java.time.LocalDate;
 
-public final class TestData {
+public class TestData {
     private TestData() { }
 
     public static Trainee trainee() {
