@@ -1,98 +1,29 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
-import com.epam.training.application.port.out.TraineeDao;
-import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.support.fixture.TestDataFactory;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.TrainingType;
-import com.epam.training.infrastructure.config.JpaConfig;
 import com.epam.training.support.AbstractJpaIntegrationTest;
-import io.github.cdimascio.dotenv.Dotenv;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
-import org.springframework.jdbc.core.JdbcTemplate;
 
-import javax.sql.DataSource;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JpaTraineeDaoIntegrationTest extends AbstractJpaIntegrationTest {
-
-    private static AnnotationConfigApplicationContext context;
-    private static TraineeDao traineeDao;
-    private static TrainerDao trainerDao;
-    private static JdbcTemplate jdbcTemplate;
-
-    @Configuration
-    @Import({
-            JpaConfig.class,
-            JpaTraineeDao.class,
-            JpaTrainerDao.class
-    })
-    static class TestConfig {
-
-        @Bean
-        @Primary
-        public Dotenv testDotenv() {
-
-            Dotenv dotenv = Dotenv.configure()
-                    .filename(".env.test")
-                    .load();
-
-            if (!"gym_system_test".equals(dotenv.get("DB_NAME"))) {
-                throw new IllegalStateException(
-                        "Integration tests require gym_system_test"
-                );
-            }
-
-            return dotenv;
-        }
-    }
-
-    @BeforeAll
-    static void setUp() {
-
-        context = new AnnotationConfigApplicationContext(
-                TestConfig.class
-        );
-
-        traineeDao = context.getBean(TraineeDao.class);
-        trainerDao = context.getBean(TrainerDao.class);
-
-        jdbcTemplate = new JdbcTemplate(
-                context.getBean(DataSource.class)
-        );
-
-        jdbcTemplate.update("""
-                INSERT INTO public.training_types (
-                    training_type_id,
-                    training_type_name
-                )
-                VALUES (1, 'Cardio'),
-                       (2, 'Strength'),
-                       (3, 'Yoga')
-                ON CONFLICT (training_type_id) DO NOTHING
-                """);
-    }
-
-    @AfterAll
-    static void tearDown() {
-
-        if (context != null) {
-            context.close();
-        }
-    }
 
     @Test
     void createPersistsTraineeAndUser() {
@@ -460,4 +391,35 @@ class JpaTraineeDaoIntegrationTest extends AbstractJpaIntegrationTest {
                 traineeId
         );
     }
+
+    @Test void selectByUsernameFindsCorrectTrainee() {
+        var created=traineeDao.create(TestDataFactory.createTrainee());
+        assertEquals(created.getTraineeId(),traineeDao.selectByUsername(created.getUserName()).orElseThrow().getTraineeId());
+        assertTrue(traineeDao.selectByUsername("missing").isEmpty());
+    }
+    @Test void assignmentReplacementPreservesOtherProfilesAndHistory() {
+        var a=trainerDao.create(TestDataFactory.createTrainer()); var b=trainerDao.create(TestDataFactory.createTrainer()); var c=trainerDao.create(TestDataFactory.createTrainer());
+        var target=traineeDao.create(TestDataFactory.createTrainee()); var other=traineeDao.create(TestDataFactory.createTrainee());
+        var history=trainingDao.create(TestDataFactory.createTraining(target.getTraineeId(),b.getTrainerId()));
+        traineeDao.updateTrainers(target.getUserName(),Set.of(a.getUserName(),b.getUserName()));
+        traineeDao.updateTrainers(other.getUserName(),Set.of(b.getUserName()));
+        Set<String> replacement=Set.of(a.getUserName(),c.getUserName());
+        assertEquals(replacement,traineeDao.updateTrainers(target.getUserName(),replacement).stream().map(Trainer::getUserName).collect(Collectors.toSet()));
+        traineeDao.updateTrainers(target.getUserName(),replacement);
+        assertEquals(Set.of(a.getTrainerId(),c.getTrainerId()),assignedIds(target.getTraineeId()));
+        assertEquals(Set.of(b.getTrainerId()),assignedIds(other.getTraineeId()));
+        assertTrue(trainingDao.select(history.getTrainingId()).isPresent()); assertTrue(trainerDao.select(b.getTrainerId()).isPresent());
+        assertTrue(traineeDao.updateTrainers(target.getUserName(),Set.of()).isEmpty());
+        assertTrue(assignedIds(target.getTraineeId()).isEmpty()); assertEquals(Set.of(b.getTrainerId()),assignedIds(other.getTraineeId()));
+    }
+    @Test void missingTrainerRollsBackEntireReplacement() {
+        var a=trainerDao.create(TestDataFactory.createTrainer()); var b=trainerDao.create(TestDataFactory.createTrainer()); var trainee=traineeDao.create(TestDataFactory.createTrainee());
+        traineeDao.updateTrainers(trainee.getUserName(),Set.of(a.getUserName()));
+        assertThrows(InvalidDataAccessApiUsageException.class,()->traineeDao.updateTrainers(trainee.getUserName(),Set.of(b.getUserName(),"missing.trainer")));
+        assertEquals(Set.of(a.getTrainerId()),assignedIds(trainee.getTraineeId()));
+    }
+    private Set<Long> assignedIds(Long traineeId) {
+        return Set.copyOf(jdbcTemplate.queryForList("SELECT trainer_id FROM trainee_trainers WHERE trainee_id = ?",Long.class,traineeId));
+    }
+
 }

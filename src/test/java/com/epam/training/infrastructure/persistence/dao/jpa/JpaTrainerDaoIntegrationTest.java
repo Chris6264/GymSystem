@@ -1,86 +1,28 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
-import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.support.fixture.TestDataFactory;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.TrainingType;
-import com.epam.training.infrastructure.config.JpaConfig;
 import com.epam.training.support.AbstractJpaIntegrationTest;
-import io.github.cdimascio.dotenv.Dotenv;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
-import org.springframework.jdbc.core.JdbcTemplate;
 
-import javax.sql.DataSource;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 {
-
-    private static AnnotationConfigApplicationContext context;
-    private static TrainerDao dao;
-
-    @Configuration
-    @Import({JpaConfig.class, JpaTrainerDao.class})
-    static class TestConfig {
-
-        @Bean
-        @Primary
-        public Dotenv testDotenv() {
-            Dotenv dotenv = Dotenv.configure()
-                    .filename(".env.test")
-                    .load();
-
-            if (!"gym_system_test".equals(dotenv.get("DB_NAME"))) {
-                throw new IllegalStateException(
-                        "Integration tests require gym_system_test"
-                );
-            }
-
-            return dotenv;
-        }
-    }
-
-    @BeforeAll
-    static void setUp() {
-        context = new AnnotationConfigApplicationContext(
-                TestConfig.class
-        );
-
-        dao = context.getBean(TrainerDao.class);
-
-        JdbcTemplate jdbcTemplate = new JdbcTemplate(
-                context.getBean(DataSource.class)
-        );
-
-        jdbcTemplate.update("""
-                INSERT INTO public.training_types (
-                    training_type_id,
-                    training_type_name
-                )
-                VALUES (1, 'Cardio'),
-                       (2, 'Strength'),
-                       (3, 'Yoga')
-                ON CONFLICT (training_type_id) DO NOTHING
-                """);
-    }
-
-    @AfterAll
-    static void tearDown() {
-        if (context != null) {
-            context.close();
-        }
-    }
 
     @Test
     void createPersistsTrainerAndUser() {
@@ -114,9 +56,9 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
     @Test
     void selectReturnsExistingTrainer() {
-        Trainer created = dao.create(createTrainer());
+        Trainer created = trainerDao.create(createTrainer());
 
-        Trainer found = dao.select(created.getTrainerId())
+        Trainer found = trainerDao.select(created.getTrainerId())
                 .orElseThrow();
 
         assertEquals(created.getTrainerId(), found.getTrainerId());
@@ -126,21 +68,21 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
     @Test
     void selectReturnsEmptyForMissingTrainer() {
-        assertTrue(dao.select(Long.MAX_VALUE).isEmpty());
+        assertTrue(trainerDao.select(Long.MAX_VALUE).isEmpty());
     }
 
     @Test
     void updatePersistsChanges() {
-        Trainer created = dao.create(createTrainer());
+        Trainer created = trainerDao.create(createTrainer());
 
         created.setFirstName("Michael");
         created.setSpecialization(
                 new TrainingType(2L, "Strength")
         );
 
-        dao.update(created);
+        trainerDao.update(created);
 
-        Trainer updated = dao.select(created.getTrainerId())
+        Trainer updated = trainerDao.select(created.getTrainerId())
                 .orElseThrow();
 
         assertEquals("Michael", updated.getFirstName());
@@ -153,15 +95,15 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
     @Test
     void existsByUsernameReturnsTrueForExistingTrainer() {
-        Trainer created = dao.create(createTrainer());
+        Trainer created = trainerDao.create(createTrainer());
 
-        assertTrue(dao.existsByUsername(created.getUserName()));
+        assertTrue(trainerDao.existsByUsername(created.getUserName()));
     }
 
     @Test
     void existsByUsernameReturnsFalseForMissingTrainer() {
         assertFalse(
-                dao.existsByUsername(UUID.randomUUID().toString())
+                trainerDao.existsByUsername(UUID.randomUUID().toString())
         );
     }
 
@@ -175,13 +117,13 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
         InvalidDataAccessApiUsageException ex = assertThrows(
                 InvalidDataAccessApiUsageException.class,
-                () -> dao.create(trainer)
+                () -> trainerDao.create(trainer)
         );
 
         assertInstanceOf(IllegalArgumentException.class, ex.getCause());
         assertEquals("Training type not found", ex.getCause().getMessage());
 
-        assertFalse(dao.existsByUsername(trainer.getUserName()));
+        assertFalse(trainerDao.existsByUsername(trainer.getUserName()));
     }
 
     @Test
@@ -192,7 +134,7 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
         InvalidDataAccessApiUsageException ex = assertThrows(
                 InvalidDataAccessApiUsageException.class,
-                () -> dao.update(trainer)
+                () -> trainerDao.update(trainer)
         );
 
         assertInstanceOf(IllegalArgumentException.class, ex.getCause());
@@ -211,4 +153,22 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
                 new TrainingType(1L, "Cardio")
         );
     }
+
+    @Test void selectByUsernameFindsCorrectTrainer() {
+        var created=trainerDao.create(TestDataFactory.createTrainer());
+        assertEquals(created.getTrainerId(),trainerDao.selectByUsername(created.getUserName()).orElseThrow().getTrainerId());
+        assertTrue(trainerDao.selectByUsername("missing").isEmpty());
+    }
+    @Test void unassignedQueryExcludesOnlyTrainersAssignedToTarget() {
+        var a=trainerDao.create(TestDataFactory.createTrainer()); var b=trainerDao.create(TestDataFactory.createTrainer());
+        var target=traineeDao.create(TestDataFactory.createTrainee()); var other=traineeDao.create(TestDataFactory.createTrainee());
+        traineeDao.updateTrainers(target.getUserName(),Set.of(a.getUserName()));
+        traineeDao.updateTrainers(other.getUserName(),Set.of(b.getUserName()));
+        assertEquals(Set.of(b.getUserName()),trainerDao.findUnassignedByTraineeUsername(target.getUserName()).stream().map(Trainer::getUserName).collect(Collectors.toSet()));
+        traineeDao.updateTrainers(target.getUserName(),Set.of(a.getUserName(),b.getUserName()));
+        assertTrue(trainerDao.findUnassignedByTraineeUsername(target.getUserName()).isEmpty());
+        traineeDao.updateTrainers(target.getUserName(),Set.of());
+        assertEquals(2,trainerDao.findUnassignedByTraineeUsername(target.getUserName()).size());
+    }
+
 }
