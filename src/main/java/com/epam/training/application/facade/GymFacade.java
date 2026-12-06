@@ -1,6 +1,9 @@
 package com.epam.training.application.facade;
 
+import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
+import com.epam.training.application.dto.TraineeProfileUpdate;
+import com.epam.training.application.dto.TrainerProfileUpdate;
 import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.in.TrainerUseCase;
@@ -25,32 +28,30 @@ public class GymFacade {
         this.authenticationUseCase = authenticationUseCase;
     }
 
-    public ProfileCreationResult createTrainee(Trainee trainee) {
+    public ProfileCreationResult<Trainee> createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
     }
 
-    public Trainee updateTrainee(Trainee trainee) {
-        return traineeUseCase.update(trainee);
+    public Trainee updateTrainee(AuthenticationRequest request, TraineeProfileUpdate profile) {
+        return traineeUseCase.update(request, profile);
     }
 
-    public void deleteTrainee(Long id) {
-        traineeUseCase.delete(id);
+    public void deleteTrainee(AuthenticationRequest request) {traineeUseCase.delete(request);}
+
+    public Optional<Trainee> selectTrainee(AuthenticationRequest request) {
+        return traineeUseCase.select(request);
     }
 
-    public Optional<Trainee> selectTrainee(Long id) {
-        return traineeUseCase.select(id);
-    }
-
-    public ProfileCreationResult createTrainer(Trainer trainer) {
+    public ProfileCreationResult<Trainer> createTrainer(Trainer trainer) {
         return trainerUseCase.create(trainer);
     }
 
-    public Trainer updateTrainer(Trainer trainer) {
-        return trainerUseCase.update(trainer);
+    public Trainer updateTrainer(AuthenticationRequest request, TrainerProfileUpdate profile) {
+        return trainerUseCase.update(request, profile);
     }
 
-    public Optional<Trainer> selectTrainer(Long id) {
-        return trainerUseCase.select(id);
+    public Optional<Trainer> selectTrainer(AuthenticationRequest request) {
+        return trainerUseCase.select(request);
     }
 
     public Training createTraining(Training training) {
@@ -75,5 +76,21 @@ public class GymFacade {
 
     public void changeTraineePassword(String username, String currentPassword, String newPassword) {
         authenticationUseCase.changeTraineePassword(username, currentPassword, newPassword);
+    }
+
+    public void activateTrainer(AuthenticationRequest request) {
+        trainerUseCase.activate(request);
+    }
+
+    public void deactivateTrainer(AuthenticationRequest request) {
+        trainerUseCase.deactivate(request);
+    }
+
+    public void activateTrainee(AuthenticationRequest request) {
+        traineeUseCase.activate(request);
+    }
+
+    public void deactivateTrainee(AuthenticationRequest request) {
+        traineeUseCase.deactivate(request);
     }
 }

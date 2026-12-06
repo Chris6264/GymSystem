@@ -7,5 +7,6 @@ public interface TrainerDao {
     Trainer create(Trainer trainer);
     Trainer update(Trainer trainer);
     Optional<Trainer> select(Long id);
+    Optional<Trainer> selectByUsername(String username);
     boolean existsByUsername(String username);
 }

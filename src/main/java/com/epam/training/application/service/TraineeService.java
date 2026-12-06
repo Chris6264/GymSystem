@@ -1,8 +1,12 @@
 package com.epam.training.application.service;
 
+import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
+import com.epam.training.application.dto.TraineeProfileUpdate;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
+import com.epam.training.application.security.AuthenticationGuard;
+import com.epam.training.application.security.UserStatusService;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TraineeValidationService;
@@ -10,6 +14,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -19,6 +25,8 @@ public class TraineeService implements TraineeUseCase {
 
     private TraineeDao traineeDao;
     private UserCredentialsService userCredentialsService;
+    private AuthenticationGuard authenticationGuard;
+    private UserStatusService userStatusService;
 
     @Autowired
     public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
@@ -28,6 +36,16 @@ public class TraineeService implements TraineeUseCase {
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao) {
         this.traineeDao = traineeDao;
+    }
+
+    @Autowired
+    public void setAuthenticationGuard(AuthenticationGuard authenticationGuard) {
+        this.authenticationGuard = authenticationGuard;
+    }
+
+    @Autowired
+    public void setUserStatusService(UserStatusService userStatusService) {
+        this.userStatusService = userStatusService;
     }
 
     @Override
@@ -49,28 +67,43 @@ public class TraineeService implements TraineeUseCase {
     }
 
     @Override
-    public Trainee update(Trainee trainee) {
+    public Trainee update(AuthenticationRequest request, TraineeProfileUpdate profile) {
 
-        log.debug("Trainee update requested");
+        log.debug("Trainee profile update requested");
 
-        TraineeValidationService.validateForUpdate(trainee);
+        authenticationGuard.requireTrainee(request);
 
-        Trainee existingTrainee = traineeDao
-                .select(trainee.getTraineeId())
-                .orElseThrow(() -> {
-                    log.warn("Cannot update trainee. ID: {} not found", trainee.getTraineeId());
-                    return new IllegalArgumentException("Trainee not found");
-                });
+        Objects.requireNonNull(profile, "Trainee profile update cannot be null");
 
-        userCredentialsService.updateCredentials(existingTrainee, trainee);
+        Trainee existing = traineeDao
+                .selectByUsername(request.username())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Trainee not found"
+                ));
 
-        trainee.setUserId(existingTrainee.getUserId());
+        Trainee updated = new Trainee(
+                existing.getUserId(),
+                profile.firstName(),
+                profile.lastName(),
+                existing.getUserName(),
+                existing.getPassword(),
+                existing.isActive(),
+                existing.getTraineeId(),
+                profile.dateOfBirth(),
+                profile.address()
+        );
 
-        Trainee updatedTrainee = traineeDao.update(trainee);
+        TraineeValidationService.validateForUpdate(updated);
 
-        log.debug("Trainee updated. ID: {}", updatedTrainee.getTraineeId());
+        userCredentialsService.updateCredentials(existing, updated);
 
-        return updatedTrainee;
+        Trainee result = traineeDao.update(updated);
+
+        result.setPassword(null);
+
+        log.debug("Trainee profile update processed. Trainee ID: {}", result.getTraineeId());
+
+        return result;
     }
 
     @Override
@@ -87,16 +120,44 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Trainee> select(Long id) {
+    public Optional<Trainee> select(AuthenticationRequest request) {
+        log.debug("Trainee profile selection requested");
 
-        log.debug("Searching trainee. ID: {}", id);
+        authenticationGuard.requireTrainee(request);
 
-        IdValidationService.validateId(id, "Trainee ID");
+        return traineeDao.selectByUsername(request.username())
+                .map(trainee -> {
+                    trainee.setPassword(null);
+                    return trainee;
+                });
+        }
 
-        Optional<Trainee> trainee = traineeDao.select(id);
+    @Override
+    public void activate(AuthenticationRequest request) {
+        changeStatus(request, true);
+    }
 
-        log.debug("Trainee search completed. ID: {}, found: {}", id, trainee.isPresent());
+    @Override
+    public void deactivate(AuthenticationRequest request) {
+        changeStatus(request, false);
+    }
 
-        return trainee;
+    @Override
+    public void delete(AuthenticationRequest request) {
+        log.debug("Trainee profile deletion requested");
+
+        authenticationGuard.requireTrainee(request);
+
+        Trainee trainee = traineeDao.selectByUsername(request.username()).orElseThrow(() -> new IllegalArgumentException("Trainee not found"));
+
+        traineeDao.delete(trainee.getTraineeId());
+
+        log.debug("Trainee profile deletion processed. Trainee ID: {}", trainee.getTraineeId());
+    }
+
+    private void changeStatus(AuthenticationRequest request, boolean active) {
+        authenticationGuard.requireTrainee(request);
+
+        userStatusService.changeStatus(request.username(), active);
     }
 }

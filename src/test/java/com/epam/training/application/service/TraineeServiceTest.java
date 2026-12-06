@@ -1,6 +1,12 @@
 package com.epam.training.application.service;
 
+import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.ProfileCreationResult;
+import com.epam.training.application.dto.TraineeProfileUpdate;
+import com.epam.training.application.exception.AuthenticationException;
 import com.epam.training.application.port.out.TraineeDao;
+import com.epam.training.application.security.AuthenticationGuard;
+import com.epam.training.application.security.UserStatusService;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.support.TestData;
 
@@ -9,9 +15,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -19,10 +24,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -33,20 +41,37 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TraineeServiceTest {
 
+    private static final String USERNAME = "John.Smith";
+    private static final String PASSWORD = "DemoPass01";
+    private static final String PASSWORD_HASH = "stored-password-hash";
+
     @Mock
     private TraineeDao dao;
 
     @Mock
     private UserCredentialsService credentials;
 
+    @Mock
+    private AuthenticationGuard authenticationGuard;
+
+    @Mock
+    private UserStatusService userStatusService;
+
     @InjectMocks
     private TraineeService service;
 
     private Trainee entity;
+    private AuthenticationRequest request;
 
     @BeforeEach
     void setUp() {
+
         entity = TestData.trainee();
+
+        request = new AuthenticationRequest(
+                USERNAME,
+                PASSWORD
+        );
     }
 
     // Creation
@@ -56,20 +81,39 @@ class TraineeServiceTest {
 
         Trainee newEntity = newTrainee();
 
-        when(dao.create(newEntity)).thenReturn(entity);
+        entity.setPassword(PASSWORD_HASH);
 
-        assertSame(entity, service.create(newEntity));
+        when(credentials.generateCredentials(newEntity))
+                .thenReturn(PASSWORD);
+
+        when(dao.create(newEntity))
+                .thenReturn(entity);
+
+        ProfileCreationResult<Trainee> result =
+                service.create(newEntity);
+
+        assertSame(entity, result.profile());
+        assertEquals(PASSWORD, result.initialPassword());
+        assertNull(result.profile().getPassword());
 
         InOrder order = inOrder(credentials, dao);
 
-        order.verify(credentials).generateCredentials(newEntity);
+        order.verify(credentials)
+                .generateCredentials(newEntity);
+
         order.verify(dao).create(newEntity);
+
+        verifyNoInteractions(
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     @Test
     void createRejectsInvalidData() {
 
         Trainee newEntity = newTrainee();
+
         newEntity.setFirstName("");
 
         assertThrows(
@@ -77,13 +121,19 @@ class TraineeServiceTest {
                 () -> service.create(newEntity)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(
+                dao,
+                credentials,
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     @Test
     void createRejectsAssignedTraineeId() {
 
         Trainee newEntity = newTrainee();
+
         newEntity.setTraineeId(1L);
 
         assertThrows(
@@ -91,13 +141,19 @@ class TraineeServiceTest {
                 () -> service.create(newEntity)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(
+                dao,
+                credentials,
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     @Test
     void createRejectsAssignedUserId() {
 
         Trainee newEntity = newTrainee();
+
         newEntity.setUserId(1L);
 
         assertThrows(
@@ -105,7 +161,12 @@ class TraineeServiceTest {
                 () -> service.create(newEntity)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(
+                dao,
+                credentials,
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     @Test
@@ -116,7 +177,11 @@ class TraineeServiceTest {
         IllegalStateException failure =
                 new IllegalStateException("Persistence failed");
 
-        when(dao.create(newEntity)).thenThrow(failure);
+        when(credentials.generateCredentials(newEntity))
+                .thenReturn(PASSWORD);
+
+        when(dao.create(newEntity))
+                .thenThrow(failure);
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
@@ -127,6 +192,11 @@ class TraineeServiceTest {
 
         verify(credentials).generateCredentials(newEntity);
         verify(dao).create(newEntity);
+
+        verifyNoInteractions(
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     @Test
@@ -137,7 +207,12 @@ class TraineeServiceTest {
                 () -> service.create(null)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(
+                dao,
+                credentials,
+                authenticationGuard,
+                userStatusService
+        );
     }
 
     // Selection
@@ -145,128 +220,351 @@ class TraineeServiceTest {
     @Test
     void selectReturnsPresent() {
 
-        when(dao.select(1L)).thenReturn(Optional.of(entity));
+        entity.setPassword(PASSWORD_HASH);
 
-        assertSame(
-                entity,
-                service.select(1L).orElseThrow()
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
+
+        Trainee result = service.select(request)
+                .orElseThrow();
+
+        assertSame(entity, result);
+        assertNull(result.getPassword());
+
+        InOrder order = inOrder(
+                authenticationGuard,
+                dao
         );
 
-        verify(dao).select(1L);
-        verifyNoInteractions(credentials);
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
+
+        order.verify(dao)
+                .selectByUsername(USERNAME);
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
     void selectReturnsEmpty() {
 
-        when(dao.select(999L)).thenReturn(Optional.empty());
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.empty());
 
-        assertTrue(service.select(999L).isEmpty());
+        assertTrue(service.select(request).isEmpty());
 
-        verify(dao).select(999L);
-        verifyNoInteractions(credentials);
-    }
-
-    @ParameterizedTest
-    @ValueSource(longs = {-1L, 0L})
-    void selectRejectsInvalidId(Long id) {
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.select(id)
+        InOrder order = inOrder(
+                authenticationGuard,
+                dao
         );
 
-        verifyNoInteractions(dao, credentials);
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
+
+        order.verify(dao)
+                .selectByUsername(USERNAME);
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
-    void selectRejectsNullId() {
+    void selectRejectsInvalidCredentials() {
+
+        AuthenticationException failure =
+                new AuthenticationException("Invalid credentials");
+
+        doThrow(failure)
+                .when(authenticationGuard)
+                .requireTrainee(request);
+
+        AuthenticationException exception = assertThrows(
+                AuthenticationException.class,
+                () -> service.select(request)
+        );
+
+        assertSame(failure, exception);
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    @Test
+    void selectRejectsNullRequest() {
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                AuthenticationException.class,
                 () -> service.select(null)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verify(authenticationGuard)
+                .requireTrainee(null);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
     }
 
     // Update
 
     @Test
-    void updatePreservesOriginalUserId() {
+    void updatePreservesProtectedFields() {
 
-        Trainee existing = TestData.trainee();
+        entity.setUserName(USERNAME);
+        entity.setPassword(PASSWORD_HASH);
+        entity.setActive(true);
 
-        entity.setUserId(99L);
+        TraineeProfileUpdate profile =
+                new TraineeProfileUpdate(
+                        "Daniel",
+                        entity.getLastName(),
+                        entity.getDateOfBirth(),
+                        "New address"
+                );
 
-        when(dao.select(1L)).thenReturn(Optional.of(existing));
-        when(dao.update(entity)).thenReturn(entity);
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
 
-        assertSame(entity, service.update(entity));
+        when(dao.update(any(Trainee.class)))
+                .thenAnswer(invocation -> {
 
-        assertEquals(
-                existing.getUserId(),
-                entity.getUserId()
+                    Trainee updated = invocation.getArgument(0);
+
+                    assertNotSame(entity, updated);
+
+                    assertEquals(
+                            entity.getUserId(),
+                            updated.getUserId()
+                    );
+
+                    assertEquals(
+                            entity.getTraineeId(),
+                            updated.getTraineeId()
+                    );
+
+                    assertEquals(
+                            entity.getPassword(),
+                            updated.getPassword()
+                    );
+
+                    assertEquals(
+                            entity.isActive(),
+                            updated.isActive()
+                    );
+
+                    assertEquals(
+                            profile.firstName(),
+                            updated.getFirstName()
+                    );
+
+                    assertEquals(
+                            profile.lastName(),
+                            updated.getLastName()
+                    );
+
+                    assertEquals(
+                            profile.dateOfBirth(),
+                            updated.getDateOfBirth()
+                    );
+
+                    assertEquals(
+                            profile.address(),
+                            updated.getAddress()
+                    );
+
+                    return updated;
+                });
+
+        Trainee result = service.update(request, profile);
+
+        ArgumentCaptor<Trainee> captor =
+                ArgumentCaptor.forClass(Trainee.class);
+
+        InOrder order = inOrder(
+                authenticationGuard,
+                dao,
+                credentials
         );
 
-        InOrder order = inOrder(dao, credentials);
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
 
-        order.verify(dao).select(1L);
-        order.verify(credentials).updateCredentials(existing, entity);
-        order.verify(dao).update(entity);
+        order.verify(dao)
+                .selectByUsername(USERNAME);
+
+        order.verify(credentials)
+                .updateCredentials(
+                        same(entity),
+                        captor.capture()
+                );
+
+        order.verify(dao)
+                .update(same(captor.getValue()));
+
+        assertSame(captor.getValue(), result);
+
+        assertNull(result.getPassword());
+
+        assertEquals(
+                PASSWORD_HASH,
+                entity.getPassword()
+        );
+
+        verifyNoInteractions(userStatusService);
     }
 
     @Test
     void updateRejectsMissing() {
 
-        when(dao.select(1L)).thenReturn(Optional.empty());
+        TraineeProfileUpdate profile = validProfileUpdate();
+
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.update(entity)
+                () -> service.update(request, profile)
         );
 
-        verify(dao).select(1L);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(dao).selectByUsername(USERNAME);
+
         verify(dao, never()).update(any());
 
-        verifyNoInteractions(credentials);
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
     void updateRejectsInvalidData() {
 
-        entity.setFirstName("");
+        TraineeProfileUpdate profile =
+                new TraineeProfileUpdate(
+                        "",
+                        entity.getLastName(),
+                        entity.getDateOfBirth(),
+                        entity.getAddress()
+                );
+
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.update(entity)
+                () -> service.update(request, profile)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(dao).selectByUsername(USERNAME);
+
+        verify(dao, never()).update(any());
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
-    void updateRejectsNullEntity() {
+    void updateRejectsNullProfile() {
 
         assertThrows(
                 NullPointerException.class,
-                () -> service.update(null)
+                () -> service.update(request, null)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
-    void updateRejectsNullTraineeId() {
+    void updateRejectsInvalidCredentials() {
 
-        entity.setTraineeId(null);
+        TraineeProfileUpdate profile = validProfileUpdate();
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(request);
 
         assertThrows(
-                IllegalArgumentException.class,
-                () -> service.update(entity)
+                AuthenticationException.class,
+                () -> service.update(request, profile)
         );
 
-        verifyNoInteractions(dao, credentials);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    @Test
+    void updatePropagatesDaoException() {
+
+        TraineeProfileUpdate profile = validProfileUpdate();
+
+        IllegalStateException failure =
+                new IllegalStateException("Update failed");
+
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
+
+        when(dao.update(any(Trainee.class)))
+                .thenThrow(failure);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> service.update(request, profile)
+        );
+
+        assertSame(failure, exception);
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(dao).selectByUsername(USERNAME);
+
+        verify(credentials)
+                .updateCredentials(
+                        same(entity),
+                        any(Trainee.class)
+                );
+
+        verify(dao).update(any(Trainee.class));
+
+        verifyNoInteractions(userStatusService);
     }
 
     // Deletion
@@ -274,23 +572,40 @@ class TraineeServiceTest {
     @Test
     void deleteDelegatesToDao() {
 
-        service.delete(1L);
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
 
-        verify(dao).delete(1L);
-        verify(dao, never()).select(any());
+        service.delete(request);
 
-        verifyNoInteractions(credentials);
+        InOrder order = inOrder(
+                authenticationGuard,
+                dao
+        );
+
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
+
+        order.verify(dao)
+                .selectByUsername(USERNAME);
+
+        order.verify(dao)
+                .delete(entity.getTraineeId());
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
     void deleteRejectsMissingTrainee() {
 
-        doThrow(new IllegalArgumentException("Trainee not found"))
-                .when(dao).delete(999L);
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.empty());
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> service.delete(999L)
+                () -> service.delete(request)
         );
 
         assertEquals(
@@ -298,8 +613,17 @@ class TraineeServiceTest {
                 exception.getMessage()
         );
 
-        verify(dao).delete(999L);
-        verifyNoInteractions(credentials);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(dao).selectByUsername(USERNAME);
+
+        verify(dao, never()).delete(any());
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
     @Test
@@ -308,43 +632,218 @@ class TraineeServiceTest {
         IllegalStateException failure =
                 new IllegalStateException("Deletion failed");
 
-        doThrow(failure).when(dao).delete(1L);
+        when(dao.selectByUsername(USERNAME))
+                .thenReturn(Optional.of(entity));
+
+        doThrow(failure)
+                .when(dao)
+                .delete(entity.getTraineeId());
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
-                () -> service.delete(1L)
+                () -> service.delete(request)
         );
 
         assertSame(failure, exception);
 
-        verify(dao).delete(1L);
-        verifyNoInteractions(credentials);
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(dao).selectByUsername(USERNAME);
+
+        verify(dao).delete(entity.getTraineeId());
+
+        verifyNoInteractions(
+                credentials,
+                userStatusService
+        );
     }
 
-    @ParameterizedTest
-    @ValueSource(longs = {-1L, 0L})
-    void deleteRejectsInvalidId(Long id) {
+    @Test
+    void deleteRejectsInvalidCredentials() {
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(request);
 
         assertThrows(
-                IllegalArgumentException.class,
-                () -> service.delete(id)
+                AuthenticationException.class,
+                () -> service.delete(request)
         );
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    @Test
+    void deleteRejectsNullRequest() {
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(null);
+
+        assertThrows(
+                AuthenticationException.class,
+                () -> service.delete(request)
+        );
+
+        verify(authenticationGuard)
+                .requireTrainee(null);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    // Activation / Deactivation
+
+    @Test
+    void activateDelegatesToUserStatusService() {
+
+        service.activate(request);
+
+        InOrder order = inOrder(
+                authenticationGuard,
+                userStatusService
+        );
+
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
+
+        order.verify(userStatusService)
+                .changeStatus(USERNAME, true);
 
         verifyNoInteractions(dao, credentials);
     }
 
     @Test
-    void deleteRejectsNullId() {
+    void deactivateDelegatesToUserStatusService() {
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.delete(null)
+        service.deactivate(request);
+
+        InOrder order = inOrder(
+                authenticationGuard,
+                userStatusService
         );
+
+        order.verify(authenticationGuard)
+                .requireTrainee(request);
+
+        order.verify(userStatusService)
+                .changeStatus(USERNAME, false);
 
         verifyNoInteractions(dao, credentials);
     }
 
-    // Test data helper
+    @Test
+    void activateRejectsInvalidCredentials() {
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(request);
+
+        assertThrows(
+                AuthenticationException.class,
+                () -> service.activate(request)
+        );
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    @Test
+    void deactivateRejectsInvalidCredentials() {
+
+        doThrow(new AuthenticationException("Invalid credentials"))
+                .when(authenticationGuard)
+                .requireTrainee(request);
+
+        assertThrows(
+                AuthenticationException.class,
+                () -> service.deactivate(request)
+        );
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verifyNoInteractions(
+                dao,
+                credentials,
+                userStatusService
+        );
+    }
+
+    @Test
+    void activateRejectsAlreadyActiveProfile() {
+
+        IllegalStateException failure =
+                new IllegalStateException(
+                        "Profile is already active or unavailable"
+                );
+
+        doThrow(failure)
+                .when(userStatusService)
+                .changeStatus(USERNAME, true);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> service.activate(request)
+        );
+
+        assertSame(failure, exception);
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(userStatusService)
+                .changeStatus(USERNAME, true);
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    @Test
+    void deactivateRejectsAlreadyInactiveProfile() {
+
+        IllegalStateException failure =
+                new IllegalStateException(
+                        "Profile is already inactive or unavailable"
+                );
+
+        doThrow(failure)
+                .when(userStatusService)
+                .changeStatus(USERNAME, false);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> service.deactivate(request)
+        );
+
+        assertSame(failure, exception);
+
+        verify(authenticationGuard)
+                .requireTrainee(request);
+
+        verify(userStatusService)
+                .changeStatus(USERNAME, false);
+
+        verifyNoInteractions(dao, credentials);
+    }
+
+    // Test data helpers
 
     private Trainee newTrainee() {
 
@@ -354,5 +853,15 @@ class TraineeServiceTest {
         trainee.setUserId(null);
 
         return trainee;
+    }
+
+    private TraineeProfileUpdate validProfileUpdate() {
+
+        return new TraineeProfileUpdate(
+                entity.getFirstName(),
+                entity.getLastName(),
+                entity.getDateOfBirth(),
+                entity.getAddress()
+        );
     }
 }

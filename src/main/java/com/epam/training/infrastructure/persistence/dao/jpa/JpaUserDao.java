@@ -33,6 +33,21 @@ public class JpaUserDao implements UserDao {
     }
 
     @Override
+    public boolean existsByUsernameAndUserIdNot(String username, Long userId) {
+        return !entityManager.createQuery("""
+            SELECT u.userId
+            FROM UserEntity u
+            WHERE u.userName = :username
+            AND u.userId <> :userId
+            """, Long.class)
+                .setParameter("username", username)
+                .setParameter("userId", userId)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<UserCredentials> selectByUsername(String username) {
         return entityManager.createQuery("""
@@ -59,6 +74,21 @@ public class JpaUserDao implements UserDao {
         user.setPassword(encodedPassword);
 
         log.debug("Password updated in persistence context. User ID: {}", userId);
+    }
+
+    @Override
+    public boolean updateActiveStatus(Long userId, boolean active) {
+            int updatedRows = entityManager.createQuery("""
+            UPDATE UserEntity u
+            SET u.active = :active
+            WHERE u.userId = :userId
+            AND u.active <> :active
+            """)
+                    .setParameter("active",active)
+                    .setParameter("userId",userId)
+                    .executeUpdate();
+
+            return updatedRows == 1;
     }
 
     private UserCredentials toCredentials(UserEntity entity){

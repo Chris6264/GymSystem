@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 @Slf4j
 @Service
@@ -30,7 +31,7 @@ public class UserCredentialsService {
 
         String rawPassword = UserCredentialsGenerator.generatePassword();
 
-        user.setUserName(generateUniqueUserName(user));
+        user.setUserName(generateUniqueUserName(user, userDao::existsByUsername));
 
         user.setPassword(passwordEncoder.encode(rawPassword));
 
@@ -39,14 +40,14 @@ public class UserCredentialsService {
         return rawPassword;
     }
 
-    private String generateUniqueUserName(User user) {
-
+    private String generateUniqueUserName(User user, Predicate<String> usernameExists) {
         String baseUserName = UserCredentialsGenerator.generateUserName(user.getFirstName(), user.getLastName());
 
         String userName = baseUserName;
         int counter = 1;
 
-        while (userDao.existsByUsername(userName)) {
+        while (usernameExists.test(userName)) {
+
             userName = baseUserName + counter;
             counter++;
         }
@@ -56,21 +57,15 @@ public class UserCredentialsService {
         return userName;
     }
 
-    public void updateCredentials(User existingUser, User updatedUser) {
+    public void updateCredentials(User existing, User updated) {
+        boolean nameChanged = !Objects.equals(existing.getFirstName(), updated.getFirstName()) || !Objects.equals(existing.getLastName(), updated.getLastName());
 
-        log.debug("Credentials update requested. User ID: {}", existingUser.getUserId());
+        if (nameChanged) updated.setUserName(generateUniqueUserName(updated, username -> userDao.existsByUsernameAndUserIdNot(username, existing.getUserId())));
+        else updated.setUserName(existing.getUserName());
 
-        if (hasNameChanged(existingUser, updatedUser)) {
-            log.debug("Name changed. Regenerating username. User ID: {}", existingUser.getUserId());
-            updatedUser.setUserName(generateUniqueUserName(updatedUser));
-        } else {
-            updatedUser.setUserName(existingUser.getUserName());
-            log.debug("Name unchanged. Username preserved. User ID: {}", existingUser.getUserId());
-        }
+        updated.setPassword(existing.getPassword());
 
-        updatedUser.setPassword(existingUser.getPassword());
-
-        log.debug("Credentials update completed. User ID: {}", existingUser.getUserId());
+        log.debug("User credentials processed. User ID: {}, name changed: {}", existing.getUserId(), nameChanged);
     }
 
     private boolean hasNameChanged(User existingUser, User updatedUser) {
