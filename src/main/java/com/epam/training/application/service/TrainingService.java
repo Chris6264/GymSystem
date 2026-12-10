@@ -1,23 +1,18 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.TrainingCreationRequest;
-import com.epam.training.application.dto.TraineeTrainingCriteria;
-import com.epam.training.application.dto.TrainerTrainingCriteria;
+import com.epam.training.application.dto.*;
 import com.epam.training.application.port.in.TrainingUseCase;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.domain.model.Training;
-import com.epam.training.domain.model.TrainingType;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TrainingValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -35,17 +30,15 @@ public class TrainingService implements TrainingUseCase {
     private AuthenticationGuard authenticationGuard;
 
     @Autowired
-    public void setTrainingDao(@Qualifier("jpaTrainingDao") TrainingDao trainingDao) {
-        this.trainingDao = trainingDao;
-    }
+    public void setTrainingDao(TrainingDao trainingDao) {this.trainingDao = trainingDao; }
 
     @Autowired
-    public void setTrainerDao(@Qualifier("jpaTrainerDao") TrainerDao trainerDao) {
+    public void setTrainerDao(TrainerDao trainerDao) {
         this.trainerDao = trainerDao;
     }
 
     @Autowired
-    public void setTraineeDao(@Qualifier("jpaTraineeDao") TraineeDao traineeDao) {
+    public void setTraineeDao(TraineeDao traineeDao) {
         this.traineeDao = traineeDao;
     }
 
@@ -63,10 +56,16 @@ public class TrainingService implements TrainingUseCase {
 
         Objects.requireNonNull(creationRequest, "Training creation request cannot be null");
 
-        validateTraineeUsername(creationRequest.traineeUsername());
+        validateUsername(creationRequest.traineeUsername(), "Trainee username");
+
+        validateUsername(creationRequest.trainerUsername(), "Trainer username");
+
+        if (!request.username().equals(creationRequest.trainerUsername())) {
+            throw new SecurityException("Cannot create training for another trainer");
+        }
 
         Trainer trainer = trainerDao
-                .selectByUsername(request.username())
+                .selectByUsername(creationRequest.trainerUsername())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Trainer not found"
                 ));
@@ -82,10 +81,7 @@ public class TrainingService implements TrainingUseCase {
                 trainee.getTraineeId(),
                 trainer.getTrainerId(),
                 creationRequest.trainingName(),
-                new TrainingType(
-                        creationRequest.trainingTypeId(),
-                        null
-                ),
+                trainer.getSpecialization(),
                 creationRequest.trainingDate(),
                 creationRequest.trainingDuration()
         );
@@ -94,7 +90,8 @@ public class TrainingService implements TrainingUseCase {
 
         Training result = trainingDao.create(training);
 
-        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}",
+        log.debug(
+                "Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}",
                 result.getTrainingId(),
                 trainer.getTrainerId(),
                 trainee.getTraineeId()
@@ -127,7 +124,9 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria) {
+    public List<TrainingSummary> getTraineeTrainings(
+            AuthenticationRequest request,
+            TraineeTrainingCriteria criteria) {
 
         log.debug("Trainee training search requested");
 
@@ -135,16 +134,25 @@ public class TrainingService implements TrainingUseCase {
 
         TrainingCriteriaValidationService.validate(criteria);
 
-        List<Training> trainings = trainingDao.findByTraineeUsername(request.username(), criteria);
+        List<TrainingSummary> trainings =
+                trainingDao.findByTraineeUsername(
+                        request.username(),
+                        criteria
+                );
 
-        log.debug("Trainee training search completed. Results: {}", trainings.size());
+        log.debug(
+                "Trainee training search completed. Results: {}",
+                trainings.size()
+        );
 
         return trainings;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
+    public List<TrainingSummary> getTrainerTrainings(
+            AuthenticationRequest request,
+            TrainerTrainingCriteria criteria) {
 
         log.debug("Trainer training search requested");
 
@@ -152,15 +160,24 @@ public class TrainingService implements TrainingUseCase {
 
         TrainingCriteriaValidationService.validate(criteria);
 
-        List<Training> trainings = trainingDao.findByTrainerUsername(request.username(), criteria);
+        List<TrainingSummary> trainings =
+                trainingDao.findByTrainerUsername(
+                        request.username(),
+                        criteria
+                );
 
-        log.debug("Trainer training search completed. Results: {}", trainings.size());
+        log.debug(
+                "Trainer training search completed. Results: {}",
+                trainings.size()
+        );
 
         return trainings;
     }
 
-    private void validateTraineeUsername(String username) {
-        if (username == null || username.isBlank()) throw new IllegalArgumentException("Trainee username cannot be null or blank");
+    private void validateUsername(String username, String fieldName) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " cannot be null or blank");
+        }
     }
 
     private boolean belongsToUser(Training training, String username) {

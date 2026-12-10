@@ -30,7 +30,8 @@ public class UserEntity {
     @Column(name = "last_name", length = 100, nullable = false)
     private String lastName;
 
-    @Column(name = "user_name", length = 100, nullable = false, unique = true)
+    @Column(name = "user_name", length = 100, nullable = false, unique = true, updatable = false)
+    @Setter(AccessLevel.NONE)
     private String userName;
 
     @ToString.Exclude

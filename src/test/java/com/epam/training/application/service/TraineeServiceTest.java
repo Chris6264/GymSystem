@@ -419,7 +419,7 @@ class TraineeServiceTest {
                 .selectByUsername(USERNAME);
 
         order.verify(credentials)
-                .updateCredentials(
+                .preserveCredentials(
                         same(entity),
                         captor.capture()
                 );
@@ -566,7 +566,7 @@ class TraineeServiceTest {
         verify(dao).selectByUsername(USERNAME);
 
         verify(credentials)
-                .updateCredentials(
+                .preserveCredentials(
                         same(entity),
                         any(Trainee.class)
                 );
@@ -865,23 +865,24 @@ class TraineeServiceTest {
                 entity.getFirstName(),
                 entity.getLastName(),
                 entity.getDateOfBirth(),
-                entity.getAddress()
+                entity.getAddress(),
+                entity.isActive()
         );
     }
 
     @Test
     void unassignedTrainersAreAuthenticatedAndRedacted() {
         Trainer trainer = TestData.trainer();
-        when(trainerDao.findUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of(trainer));
+        when(trainerDao.findActiveUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of(trainer));
         assertEquals(List.of(trainer), service.getUnassignedTrainers(request));
         assertNull(trainer.getPassword());
         InOrder order = inOrder(authenticationGuard, trainerDao);
         order.verify(authenticationGuard).requireTrainee(request);
-        order.verify(trainerDao).findUnassignedByTraineeUsername(USERNAME);
+        order.verify(trainerDao).findActiveUnassignedByTraineeUsername(USERNAME);
     }
     @Test
     void unassignedTrainersCanBeEmpty() {
-        when(trainerDao.findUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of());
+        when(trainerDao.findActiveUnassignedByTraineeUsername(USERNAME)).thenReturn(List.of());
         assertTrue(service.getUnassignedTrainers(request).isEmpty());
     }
     @Test
