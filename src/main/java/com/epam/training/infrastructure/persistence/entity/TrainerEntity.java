@@ -39,8 +39,9 @@ public class TrainerEntity {
     private UserEntity user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "specialization_id", nullable = false)
+    @JoinColumn(name = "specialization_id", nullable = false, updatable = false)
     @ToString.Exclude
+    @Setter(AccessLevel.NONE)
     private TrainingTypeEntity specialization;
 
     @ManyToMany(mappedBy = "trainers", fetch = FetchType.LAZY)

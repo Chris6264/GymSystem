@@ -164,11 +164,11 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
         var target=traineeDao.create(TestDataFactory.createTrainee()); var other=traineeDao.create(TestDataFactory.createTrainee());
         traineeDao.updateTrainers(target.getUserName(),Set.of(a.getUserName()));
         traineeDao.updateTrainers(other.getUserName(),Set.of(b.getUserName()));
-        assertEquals(Set.of(b.getUserName()),trainerDao.findUnassignedByTraineeUsername(target.getUserName()).stream().map(Trainer::getUserName).collect(Collectors.toSet()));
+        assertEquals(Set.of(b.getUserName()),trainerDao.findActiveUnassignedByTraineeUsername(target.getUserName()).stream().map(Trainer::getUserName).collect(Collectors.toSet()));
         traineeDao.updateTrainers(target.getUserName(),Set.of(a.getUserName(),b.getUserName()));
-        assertTrue(trainerDao.findUnassignedByTraineeUsername(target.getUserName()).isEmpty());
+        assertTrue(trainerDao.findActiveUnassignedByTraineeUsername(target.getUserName()).isEmpty());
         traineeDao.updateTrainers(target.getUserName(),Set.of());
-        assertEquals(2,trainerDao.findUnassignedByTraineeUsername(target.getUserName()).size());
+        assertEquals(2,trainerDao.findActiveUnassignedByTraineeUsername(target.getUserName()).size());
     }
 
 }

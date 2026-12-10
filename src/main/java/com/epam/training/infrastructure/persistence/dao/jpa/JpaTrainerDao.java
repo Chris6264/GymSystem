@@ -1,16 +1,17 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
+import com.epam.training.application.dto.TrainerSummary;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.infrastructure.persistence.entity.TrainerEntity;
 import com.epam.training.infrastructure.persistence.entity.TrainingTypeEntity;
 import com.epam.training.infrastructure.persistence.mapper.TrainerMapper;
+import com.epam.training.infrastructure.persistence.mapper.TrainingTypeMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -43,9 +44,7 @@ public class JpaTrainerDao implements TrainerDao {
             throw new IllegalArgumentException("Trainer not found");
         }
 
-        TrainingTypeEntity specialization = findSpecialization(trainer.getSpecialization().getTrainingTypeId());
-
-        TrainerMapper.updateEntity(trainer,entity,specialization);
+        TrainerMapper.updateEntity(trainer,entity);
 
         return TrainerMapper.toDomain(entity);
     }
@@ -57,6 +56,7 @@ public class JpaTrainerDao implements TrainerDao {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Trainer> selectByUsername(String username) {
         return entityManager.createQuery("""
         SELECT t
@@ -88,13 +88,14 @@ public class JpaTrainerDao implements TrainerDao {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Trainer> findUnassignedByTraineeUsername(String traineeUsername) {
+    public List<Trainer> findActiveUnassignedByTraineeUsername(String traineeUsername) {
         List<Trainer> trainers = entityManager.createQuery("""
             SELECT tr
             FROM TrainerEntity tr
             JOIN FETCH tr.user
             JOIN FETCH tr.specialization
-            WHERE NOT EXISTS (
+            WHERE tr.user.active = true
+            AND NOT EXISTS (
                 SELECT te.traineeId
                 FROM TraineeEntity te
                 JOIN te.trainers assigned
@@ -109,7 +110,35 @@ public class JpaTrainerDao implements TrainerDao {
                 .map(TrainerMapper::toDomain)
                 .toList();
 
-        log.debug("Unassigned trainers search completed. Results: {}", trainers.size());
+        log.debug("Active unassigned trainers search completed. Results: {}", trainers.size());
+
+        return trainers;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TrainerSummary> findAssignedByTraineeUsername(String traineeUsername) {
+        log.debug("Assigned trainers search requested");
+
+        List<TrainerSummary> trainers = entityManager.createQuery("""
+            SELECT tr
+            FROM TrainerEntity tr
+            JOIN FETCH tr.user
+            JOIN FETCH tr.specialization
+            JOIN tr.trainees te
+            WHERE te.user.userName = :username
+            ORDER BY tr.user.userName
+            """, TrainerEntity.class)
+                .setParameter("username", traineeUsername)
+                .getResultList()
+                .stream()
+                .map(trainer -> new TrainerSummary(
+                        trainer.getUser().getUserName(),
+                        trainer.getUser().getFirstName(),
+                        trainer.getUser().getLastName(),
+                        TrainingTypeMapper.toDomain(trainer.getSpecialization()))).toList();
+
+        log.debug("Assigned trainers search completed. Results: {}", trainers.size());
 
         return trainers;
     }

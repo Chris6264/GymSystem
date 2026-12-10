@@ -1,15 +1,12 @@
 package com.epam.training.application.facade;
 
 import com.epam.training.application.dto.*;
-import com.epam.training.application.port.in.AuthenticationUseCase;
-import com.epam.training.application.port.in.TraineeUseCase;
-import com.epam.training.application.port.in.TrainerUseCase;
-import com.epam.training.application.port.in.TrainingUseCase;
+import com.epam.training.application.port.in.*;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Training;
+import com.epam.training.domain.model.TrainingType;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -19,37 +16,39 @@ public class GymFacade {
     private final TrainerUseCase trainerUseCase;
     private final TrainingUseCase trainingUseCase;
     private final AuthenticationUseCase authenticationUseCase;
+    private final TrainingTypeUseCase trainingTypeUseCase;
 
-    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase, AuthenticationUseCase authenticationUseCase) {
+    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase, AuthenticationUseCase authenticationUseCase, TrainingTypeUseCase trainingTypeUseCase) {
         this.traineeUseCase = traineeUseCase;
         this.trainerUseCase = trainerUseCase;
         this.trainingUseCase = trainingUseCase;
         this.authenticationUseCase = authenticationUseCase;
+        this.trainingTypeUseCase = trainingTypeUseCase;
     }
 
     public ProfileCreationResult<Trainee> createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
     }
 
-    public Trainee updateTrainee(AuthenticationRequest request, TraineeProfileUpdate profile) {
+    public TraineeProfile updateTrainee(AuthenticationRequest request, TraineeProfileUpdate profile) {
         return traineeUseCase.update(request, profile);
     }
 
-    public void deleteTrainee(AuthenticationRequest request) {traineeUseCase.delete(request);}
-
-    public Optional<Trainee> selectTrainee(AuthenticationRequest request) {
+    public Optional<TraineeProfile> selectTrainee(AuthenticationRequest request) {
         return traineeUseCase.select(request);
     }
+
+    public void deleteTrainee(AuthenticationRequest request) {traineeUseCase.delete(request);}
 
     public ProfileCreationResult<Trainer> createTrainer(Trainer trainer) {
         return trainerUseCase.create(trainer);
     }
 
-    public Trainer updateTrainer(AuthenticationRequest request, TrainerProfileUpdate profile) {
+    public TrainerProfile updateTrainer(AuthenticationRequest request, TrainerProfileUpdate profile) {
         return trainerUseCase.update(request, profile);
     }
 
-    public Optional<Trainer> selectTrainer(AuthenticationRequest request) {
+    public Optional<TrainerProfile> selectTrainer(AuthenticationRequest request) {
         return trainerUseCase.select(request);
     }
 
@@ -93,11 +92,11 @@ public class GymFacade {
         traineeUseCase.deactivate(request);
     }
 
-    public List<Training> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria) {
+    public List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria) {
         return trainingUseCase.getTraineeTrainings(request, criteria);
     }
 
-    public List<Training> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
+    public List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
         return trainingUseCase.getTrainerTrainings(request, criteria);
     }
 
@@ -107,5 +106,9 @@ public class GymFacade {
 
     public List<Trainer> updateTraineeTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
         return traineeUseCase.updateTrainers(request, assignment);
+    }
+
+    public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
+        return trainingTypeUseCase.getTrainingTypes(request);
     }
 }

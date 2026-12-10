@@ -401,7 +401,7 @@ class TrainerServiceTest {
                 .selectByUsername(USERNAME);
 
         order.verify(credentials)
-                .updateCredentials(
+                .preserveCredentials(
                         same(entity),
                         captor.capture()
                 );
@@ -547,7 +547,7 @@ class TrainerServiceTest {
         verify(dao).selectByUsername(USERNAME);
 
         verify(credentials)
-                .updateCredentials(
+                .preserveCredentials(
                         same(entity),
                         any(Trainer.class)
                 );

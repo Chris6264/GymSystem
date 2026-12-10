@@ -2,13 +2,14 @@ package com.epam.training.application.service;
 
 import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
+import com.epam.training.application.dto.TrainerProfile;
 import com.epam.training.application.dto.TrainerProfileUpdate;
 import com.epam.training.application.port.in.TrainerUseCase;
+import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
 import com.epam.training.domain.model.Trainer;
-import com.epam.training.domain.model.TrainingType;
 import com.epam.training.domain.service.TrainerValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import java.util.Optional;
 public class TrainerService implements TrainerUseCase {
 
     private TrainerDao trainerDao;
+    private TraineeDao traineeDao;
     private UserCredentialsService userCredentialsService;
     private AuthenticationGuard authenticationGuard;
     private UserStatusService userStatusService;
@@ -35,6 +37,11 @@ public class TrainerService implements TrainerUseCase {
     @Autowired
     public void setTrainerDao(TrainerDao trainerDao) {
         this.trainerDao = trainerDao;
+    }
+
+    @Autowired
+    public void setTraineeDao(TraineeDao traineeDao) {
+        this.traineeDao = traineeDao;
     }
 
     @Autowired
@@ -65,60 +72,52 @@ public class TrainerService implements TrainerUseCase {
         return new ProfileCreationResult<>(createdTrainer, initialPassword);
     }
 
-        @Override
-        public Trainer update(AuthenticationRequest request, TrainerProfileUpdate profile) {
+    @Override
+    public TrainerProfile update(AuthenticationRequest request, TrainerProfileUpdate profile) {
 
-            log.debug("Trainer profile update requested");
+        log.debug("Trainer profile update requested");
 
-            authenticationGuard.requireTrainer(request);
+        authenticationGuard.requireTrainer(request);
 
-            Objects.requireNonNull(profile, "Trainer profile update cannot be null");
+        Objects.requireNonNull(profile, "Trainer profile update cannot be null");
 
-            Trainer existing = trainerDao
-                    .selectByUsername(request.username())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Trainer not found"
-                    ));
+        Objects.requireNonNull(profile.active(), "Active status cannot be null");
 
-            Trainer updated = new Trainer(
-                    existing.getUserId(),
-                    profile.firstName(),
-                    profile.lastName(),
-                    existing.getUserName(),
-                    existing.getPassword(),
-                    existing.isActive(),
-                    existing.getTrainerId(),
-                    new TrainingType(profile.specializationId(), null
-                    )
-            );
+        Trainer existing = trainerDao
+                .selectByUsername(request.username())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Trainer not found"
+                ));
 
-            TrainerValidationService.validateForUpdate(updated);
+        Trainer updated = new Trainer(
+                existing.getUserId(),
+                profile.firstName(),
+                profile.lastName(),
+                existing.getUserName(),
+                existing.getPassword(),
+                profile.active(),
+                existing.getTrainerId(),
+                existing.getSpecialization()
+        );
 
-            userCredentialsService.updateCredentials(existing, updated);
+        TrainerValidationService.validateForUpdate(updated);
 
-            Trainer result = trainerDao.update(updated);
+        Trainer result = trainerDao.update(updated);
 
-            result.setPassword(null);
+        log.debug("Trainer profile update processed. Trainer ID: {}", result.getTrainerId());
 
-            log.debug("Trainer profile update processed. Trainer ID: {}", result.getTrainerId());
-
-            return result;
-        }
+        return toProfile(result);
+    }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Trainer> select(AuthenticationRequest request) {
-
+    public Optional<TrainerProfile> select(AuthenticationRequest request) {
         log.debug("Trainer profile selection requested");
 
         authenticationGuard.requireTrainer(request);
 
-        return trainerDao.selectByUsername(request.username())
-                .map(trainer -> {
-                    trainer.setPassword(null);
-                    return trainer;
-                });
-          }
+        return trainerDao.selectByUsername(request.username()).map(this::toProfile);
+    }
 
     @Override
     public void activate(AuthenticationRequest request) {
@@ -134,5 +133,16 @@ public class TrainerService implements TrainerUseCase {
         authenticationGuard.requireTrainer(request);
 
         userStatusService.changeStatus(request.username(),active);
+    }
+
+    private TrainerProfile toProfile(Trainer trainer){
+        return new TrainerProfile(
+                trainer.getUserName(),
+                trainer.getFirstName(),
+                trainer.getLastName(),
+                trainer.getSpecialization(),
+                trainer.isActive(),
+                traineeDao.findAssignedByTrainerUsername(trainer.getUserName()
+                ));
     }
 }

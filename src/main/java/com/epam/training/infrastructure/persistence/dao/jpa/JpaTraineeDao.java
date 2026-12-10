@@ -1,5 +1,6 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
+import com.epam.training.application.dto.TraineeSummary;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
@@ -129,6 +130,32 @@ public class JpaTraineeDao implements TraineeDao {
                 .map(TrainerMapper::toDomain)
                 .sorted(Comparator.comparing(Trainer::getUserName))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TraineeSummary> findAssignedByTrainerUsername(String trainerUsername) {
+        log.debug("Assigned trainees search requested");
+
+        List<TraineeSummary> trainees = entityManager.createQuery("""
+            SELECT te
+            FROM TraineeEntity te
+            JOIN FETCH te.user
+            JOIN te.trainers tr
+            WHERE tr.user.userName = :username
+            ORDER BY te.user.userName
+            """, TraineeEntity.class)
+                .setParameter("username", trainerUsername)
+                .getResultList()
+                .stream()
+                .map(trainee -> new TraineeSummary(
+                        trainee.getUser().getUserName(),
+                        trainee.getUser().getFirstName(),
+                        trainee.getUser().getLastName())).toList();
+
+        log.debug("Assigned trainees search completed. Results: {}", trainees.size());
+
+        return trainees;
     }
 
     private TraineeEntity findRequired(Long id){
