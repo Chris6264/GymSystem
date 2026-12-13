@@ -3,6 +3,7 @@ package com.epam.training.infrastructure.persistence.dao.jpa;
 import com.epam.training.application.dto.TraineeTrainingCriteria;
 import com.epam.training.application.dto.TrainerTrainingCriteria;
 import com.epam.training.application.dto.TrainingSummary;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.domain.model.Training;
 import com.epam.training.infrastructure.persistence.entity.TraineeEntity;
@@ -159,7 +160,7 @@ public class JpaTrainingDao implements TrainingDao {
 
         if (entity == null) {
             log.warn("{} not found. ID: {}", entityClass.getSimpleName(), id);
-            throw new IllegalArgumentException(entityClass.getSimpleName() + " not found. ID: " + id);
+            throw new ResourceNotFoundException("Referenced resource not found. ID: " + id);
         }
 
         return entity;

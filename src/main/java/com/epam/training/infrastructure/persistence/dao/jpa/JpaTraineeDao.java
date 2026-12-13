@@ -1,6 +1,7 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
 import com.epam.training.application.dto.TraineeSummary;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
@@ -164,7 +165,7 @@ public class JpaTraineeDao implements TraineeDao {
 
         if(entity == null) {
             log.warn("Trainee not found. ID: {}", id);
-            throw new IllegalArgumentException("Trainee not found");
+            throw new ResourceNotFoundException("Trainee not found");
         }
 
         return entity;
@@ -181,9 +182,7 @@ public class JpaTraineeDao implements TraineeDao {
                 .getResultList()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainee not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
     }
 
     private List<TrainerEntity> findTrainersByUsernames(Set<String> usernames) {
@@ -210,6 +209,6 @@ public class JpaTraineeDao implements TraineeDao {
 
         missingUsernames.removeAll(foundUsernames);
 
-        if (!missingUsernames.isEmpty()) throw new IllegalArgumentException("Trainers not found: " + missingUsernames);
+        if (!missingUsernames.isEmpty()) throw new ResourceNotFoundException("Trainers not found: " + missingUsernames);
     }
 }

@@ -4,18 +4,19 @@ import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.dto.ProfileCreationResult;
 import com.epam.training.application.dto.TrainerProfile;
 import com.epam.training.application.dto.TrainerProfileUpdate;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TrainerUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
+import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.service.TrainerValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -74,20 +75,17 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     public TrainerProfile update(AuthenticationRequest request, TrainerProfileUpdate profile) {
-
         log.debug("Trainer profile update requested");
 
         authenticationGuard.requireTrainer(request);
 
-        Objects.requireNonNull(profile, "Trainer profile update cannot be null");
+        if (profile == null) throw new ValidationException("Trainer profile update cannot be null");
 
-        Objects.requireNonNull(profile.active(), "Active status cannot be null");
+        if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
         Trainer existing = trainerDao
                 .selectByUsername(request.username())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainer not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
 
         Trainer updated = new Trainer(
                 existing.getUserId(),

@@ -1,11 +1,13 @@
 package com.epam.training.application.service;
 
 import com.epam.training.application.dto.*;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
+import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.service.TraineeValidationService;
@@ -14,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -74,20 +75,18 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     public TraineeProfile update(AuthenticationRequest request, TraineeProfileUpdate profile) {
-
         log.debug("Trainee profile update requested");
 
         authenticationGuard.requireTrainee(request);
 
-        Objects.requireNonNull(profile, "Trainee profile update cannot be null");
+        if (profile == null) throw new ValidationException("Trainee profile update cannot be null");
 
-        Objects.requireNonNull(profile.active(), "Active status cannot be null");
+
+        if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
         Trainee existing = traineeDao
                 .selectByUsername(request.username())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainee not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         Trainee updated = new Trainee(
                 existing.getUserId(),
@@ -137,7 +136,9 @@ public class TraineeService implements TraineeUseCase {
 
         authenticationGuard.requireTrainee(request);
 
-        Trainee trainee = traineeDao.selectByUsername(request.username()).orElseThrow(() -> new IllegalArgumentException("Trainee not found"));
+        Trainee trainee = traineeDao
+                .selectByUsername(request.username())
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         traineeDao.delete(trainee.getTraineeId());
 
@@ -162,12 +163,11 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     public List<Trainer> updateTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
-
         log.debug("Trainer assignment update requested");
 
         authenticationGuard.requireTrainee(request);
 
-        Objects.requireNonNull(assignment, "Trainer assignment request cannot be null");
+        if (assignment == null) throw new ValidationException("Trainer assignment request cannot be null");
 
         validateTrainerUsernames(assignment.trainerUsernames());
 
@@ -188,14 +188,11 @@ public class TraineeService implements TraineeUseCase {
 
     private void validateTrainerUsernames(Set<String> usernames) {
         for (String username : usernames) {
-            if (username == null || username.isBlank()) {
-                throw new IllegalArgumentException("Trainer username cannot be null or blank");
-            }
+            if (username == null || username.isBlank()) throw new ValidationException("Trainer username cannot be null or blank");
         }
     }
 
     private TraineeProfile toProfile(Trainee trainee) {
-
         return new TraineeProfile(
                 trainee.getUserName(),
                 trainee.getFirstName(),
