@@ -18,9 +18,7 @@ import java.util.Properties;
 @Slf4j
 @Configuration
 @EnableTransactionManagement
-@Import({DataSourceConfig.class,
-         DatabaseInitializerConfig.class
-})
+@Import({DataSourceConfig.class, DatabaseInitializerConfig.class})
 public class JpaConfig {
 
     @Bean
