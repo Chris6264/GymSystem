@@ -1,11 +1,14 @@
 package com.epam.training.application.service;
 
 import com.epam.training.application.dto.*;
+import com.epam.training.application.exception.AuthorizationException;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TrainingUseCase;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.security.AuthenticationGuard;
+import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Training;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Trainee;
@@ -49,35 +52,29 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     public Training create(AuthenticationRequest request, TrainingCreationRequest creationRequest) {
-
         log.debug("Training creation requested");
 
         authenticationGuard.requireTrainer(request);
 
-        Objects.requireNonNull(creationRequest, "Training creation request cannot be null");
+        if (creationRequest == null) throw new ValidationException("Training creation request cannot be null");
 
         validateUsername(creationRequest.traineeUsername(), "Trainee username");
 
         validateUsername(creationRequest.trainerUsername(), "Trainer username");
 
         if (!request.username().equals(creationRequest.trainerUsername())) {
-            throw new SecurityException("Cannot create training for another trainer");
+            throw new AuthorizationException("Cannot create training for another trainer");
         }
 
         Trainer trainer = trainerDao
                 .selectByUsername(creationRequest.trainerUsername())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainer not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
 
         Trainee trainee = traineeDao
                 .selectByUsername(creationRequest.traineeUsername())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainee not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
-        Training training = new Training(
-                null,
+        Training training = new Training(null,
                 trainee.getTraineeId(),
                 trainer.getTrainerId(),
                 creationRequest.trainingName(),
@@ -112,10 +109,7 @@ public class TrainingService implements TrainingUseCase {
 
         Optional<Training> result = trainingDao
                 .select(trainingId)
-                .filter(training -> belongsToUser(
-                        training,
-                        request.username()
-                ));
+                .filter(training -> belongsToUser(training, request.username()));
 
         log.debug("Training selection completed. Training ID: {}, found: {}", trainingId, result.isPresent());
 
@@ -124,59 +118,39 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TrainingSummary> getTraineeTrainings(
-            AuthenticationRequest request,
-            TraineeTrainingCriteria criteria) {
-
+    public List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria) {
         log.debug("Trainee training search requested");
 
         authenticationGuard.requireTrainee(request);
 
         TrainingCriteriaValidationService.validate(criteria);
 
-        List<TrainingSummary> trainings =
-                trainingDao.findByTraineeUsername(
-                        request.username(),
-                        criteria
-                );
+        List<TrainingSummary> trainings = trainingDao.findByTraineeUsername(request.username(), criteria);
 
-        log.debug(
-                "Trainee training search completed. Results: {}",
-                trainings.size()
-        );
+        log.debug("Trainee training search completed. Results: {}", trainings.size());
 
         return trainings;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TrainingSummary> getTrainerTrainings(
-            AuthenticationRequest request,
-            TrainerTrainingCriteria criteria) {
-
+    public List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria) {
         log.debug("Trainer training search requested");
 
         authenticationGuard.requireTrainer(request);
 
         TrainingCriteriaValidationService.validate(criteria);
 
-        List<TrainingSummary> trainings =
-                trainingDao.findByTrainerUsername(
-                        request.username(),
-                        criteria
-                );
+        List<TrainingSummary> trainings = trainingDao.findByTrainerUsername(request.username(), criteria);
 
-        log.debug(
-                "Trainer training search completed. Results: {}",
-                trainings.size()
-        );
+        log.debug("Trainer training search completed. Results: {}", trainings.size());
 
         return trainings;
     }
 
     private void validateUsername(String username, String fieldName) {
         if (username == null || username.isBlank()) {
-            throw new IllegalArgumentException(fieldName + " cannot be null or blank");
+            throw new ValidationException(fieldName + " cannot be null or blank");
         }
     }
 

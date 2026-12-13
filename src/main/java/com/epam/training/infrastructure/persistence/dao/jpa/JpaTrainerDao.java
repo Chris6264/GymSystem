@@ -1,6 +1,7 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
 import com.epam.training.application.dto.TrainerSummary;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.infrastructure.persistence.entity.TrainerEntity;
@@ -41,7 +42,7 @@ public class JpaTrainerDao implements TrainerDao {
 
         if(entity == null) {
             log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
-            throw new IllegalArgumentException("Trainer not found");
+            throw new ResourceNotFoundException("Trainer not found");
         }
 
         TrainerMapper.updateEntity(trainer,entity);
@@ -148,7 +149,7 @@ public class JpaTrainerDao implements TrainerDao {
 
         if (specialization == null) {
             log.warn("Training type not found. ID: {}", id);
-            throw new IllegalArgumentException("Training type not found");
+            throw new ResourceNotFoundException("Training type not found");
         }
 
         return specialization;
