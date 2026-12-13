@@ -60,6 +60,14 @@ public class GymFacade {
         return trainingUseCase.create(request, training);
     }
 
+    public AuthenticatedUser authenticate(String username, String password){
+        return authenticationUseCase.authenticate(username,password);
+    }
+
+    public void changePassword(String username, String currentPassword, String newPassword) {
+        authenticationUseCase.changePassword(username, currentPassword, newPassword);
+    }
+
     public boolean authenticateTrainer(String username, String password) {
         return authenticationUseCase.authenticateTrainer(username, password);
     }
