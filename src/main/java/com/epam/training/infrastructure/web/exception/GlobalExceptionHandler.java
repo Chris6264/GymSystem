@@ -91,7 +91,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(
                         HttpHeaders.WWW_AUTHENTICATE,
-                        "Basic realm=\"Gym System\""
+                        "Basic realm=\"Gym System\", charset=\"UTF-8\""
                 ).body(problem);
     }
 
