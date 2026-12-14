@@ -138,13 +138,12 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request) {
+    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request, String username) {
         log.debug("Active unassigned trainers search requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
-        List<Trainer> trainers = trainerDao.findActiveUnassignedByTraineeUsername(request.username());
-
+        List<Trainer> trainers = trainerDao.findActiveUnassignedByTraineeUsername(username);
         trainers.forEach(trainer -> trainer.setPassword(null));
 
         log.debug("Active unassigned trainers search processed. Results: {}", trainers.size());
@@ -152,18 +151,18 @@ public class TraineeService implements TraineeUseCase {
         return trainers;
     }
 
+
     @Override
-    public List<Trainer> updateTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
+    public List<Trainer> updateTrainers(AuthenticationRequest request, String username, TrainerAssignmentRequest assignment) {
         log.debug("Trainer assignment update requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
         if (assignment == null) throw new ValidationException("Trainer assignment request cannot be null");
 
         validateTrainerUsernames(assignment.trainerUsernames());
 
-        List<Trainer> trainers = traineeDao.updateTrainers(request.username(), assignment.trainerUsernames());
-
+        List<Trainer> trainers = traineeDao.updateTrainers(username, assignment.trainerUsernames());
         trainers.forEach(trainer -> trainer.setPassword(null));
 
         log.debug("Trainer assignment update processed. Trainers: {}", trainers.size());

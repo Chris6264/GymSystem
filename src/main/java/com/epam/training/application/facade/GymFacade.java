@@ -110,12 +110,12 @@ public class GymFacade {
         return trainingUseCase.getTrainerTrainings(request, criteria);
     }
 
-    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request) {
-        return traineeUseCase.getUnassignedTrainers(request);
+    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request, String username) {
+        return traineeUseCase.getUnassignedTrainers(request, username);
     }
 
-    public List<Trainer> updateTraineeTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
-        return traineeUseCase.updateTrainers(request, assignment);
+    public List<Trainer> updateTraineeTrainers(AuthenticationRequest request, String username, TrainerAssignmentRequest assignment) {
+        return traineeUseCase.updateTrainers(request, username, assignment);
     }
 
     public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
