@@ -30,15 +30,15 @@ public class TrainingTypeService implements TrainingTypeUseCase {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
-        log.debug("Training types retrieval requested");
+        log.debug("Training types search requested");
 
         authenticationGuard.requireUser(request);
 
-        List<TrainingType> trainingTypes =
-                trainingTypeDao.findAll();
+        List<TrainingType> trainingTypes = trainingTypeDao.findAll();
 
-        log.debug("Training types retrieval completed. Results: {}", trainingTypes.size());
+        log.debug("Training types search completed. Results: {}", trainingTypes.size());
 
         return trainingTypes;
     }
