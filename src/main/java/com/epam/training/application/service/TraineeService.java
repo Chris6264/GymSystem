@@ -57,13 +57,11 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     public ProfileCreationResult<Trainee> create(Trainee trainee) {
-
         log.debug("Trainee creation requested");
 
         TraineeValidationService.validateForCreation(trainee);
 
         String initialPassword = userCredentialsService.generateCredentials(trainee);
-
         Trainee createdTrainee = traineeDao.create(trainee);
 
         createdTrainee.setPassword(null);
@@ -74,18 +72,15 @@ public class TraineeService implements TraineeUseCase {
     }
 
     @Override
-    public TraineeProfile update(AuthenticationRequest request, TraineeProfileUpdate profile) {
+    public TraineeProfile update(AuthenticationRequest request, String username, TraineeProfileUpdate profile) {
         log.debug("Trainee profile update requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
         if (profile == null) throw new ValidationException("Trainee profile update cannot be null");
-
-
         if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
-        Trainee existing = traineeDao
-                .selectByUsername(request.username())
+        Trainee existing = traineeDao.selectByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         Trainee updated = new Trainee(
@@ -111,33 +106,29 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<TraineeProfile> select(AuthenticationRequest request) {
+    public Optional<TraineeProfile> select(AuthenticationRequest request, String username) {
+        authenticationGuard.requireTrainee(request, username);
 
-        log.debug("Trainee profile selection requested");
-
-        authenticationGuard.requireTrainee(request);
-
-        return traineeDao.selectByUsername(request.username()).map(this::toProfile);
+        return traineeDao.selectByUsername(username).map(this::toProfile);
     }
 
     @Override
-    public void activate(AuthenticationRequest request) {
-        changeStatus(request, true);
+    public void activate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, true);
     }
 
     @Override
-    public void deactivate(AuthenticationRequest request) {
-        changeStatus(request, false);
+    public void deactivate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, false);
     }
 
     @Override
-    public void delete(AuthenticationRequest request) {
+    public void delete(AuthenticationRequest request, String username) {
         log.debug("Trainee profile deletion requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
-        Trainee trainee = traineeDao
-                .selectByUsername(request.username())
+        Trainee trainee = traineeDao.selectByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         traineeDao.delete(trainee.getTraineeId());
@@ -180,10 +171,10 @@ public class TraineeService implements TraineeUseCase {
         return trainers;
     }
 
-    private void changeStatus(AuthenticationRequest request, boolean active) {
-        authenticationGuard.requireTrainee(request);
+    private void changeStatus(AuthenticationRequest request, String username, boolean active) {
+        authenticationGuard.requireTrainee(request, username);
 
-        userStatusService.changeStatus(request.username(), active);
+        userStatusService.changeStatus(username, active);
     }
 
     private void validateTrainerUsernames(Set<String> usernames) {
@@ -200,9 +191,7 @@ public class TraineeService implements TraineeUseCase {
                 trainee.getDateOfBirth(),
                 trainee.getAddress(),
                 trainee.isActive(),
-                trainerDao.findAssignedByTraineeUsername(
-                        trainee.getUserName()
-                )
+                trainerDao.findAssignedByTraineeUsername(trainee.getUserName())
         );
     }
 }
