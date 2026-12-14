@@ -23,7 +23,7 @@ public interface TraineeUseCase {
 
     void deactivate(AuthenticationRequest request, String username);
 
-    List<Trainer> getUnassignedTrainers(AuthenticationRequest request);
+    List<Trainer> getUnassignedTrainers(AuthenticationRequest request, String username);
 
-    List<Trainer> updateTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment);
+    List<Trainer> updateTrainers(AuthenticationRequest request, String username, TrainerAssignmentRequest assignment);
 }

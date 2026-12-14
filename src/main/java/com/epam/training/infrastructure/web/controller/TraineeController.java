@@ -1,31 +1,30 @@
 package com.epam.training.infrastructure.web.controller;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TraineeProfile;
+import com.epam.training.application.dto.*;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.facade.GymFacade;
 import com.epam.training.domain.model.Trainee;
-import com.epam.training.infrastructure.web.dto.request.ProfileStatusRequest;
-import com.epam.training.infrastructure.web.dto.request.TraineeRegistrationRequest;
-import com.epam.training.infrastructure.web.dto.request.TraineeUpdateRequest;
-import com.epam.training.infrastructure.web.dto.response.RegistrationResponse;
-import com.epam.training.infrastructure.web.dto.response.TraineeProfileResponse;
-import com.epam.training.infrastructure.web.dto.response.TraineeUpdateResponse;
+import com.epam.training.domain.model.Trainer;
+import com.epam.training.infrastructure.web.dto.request.*;
+import com.epam.training.infrastructure.web.dto.response.*;
 import com.epam.training.infrastructure.web.mapper.RegistrationWebMapper;
 import com.epam.training.infrastructure.web.mapper.TraineeWebMapper;
+import com.epam.training.infrastructure.web.mapper.TrainerWebMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/trainees")
 public class TraineeController {
+
     private final GymFacade gymFacade;
     private final TraineeWebMapper traineeWebMapper;
+    private final TrainerWebMapper trainerWebMapper;
     private final RegistrationWebMapper registrationWebMapper;
 
     @PostMapping
@@ -43,7 +42,8 @@ public class TraineeController {
     }
 
     @PutMapping("/{username}")
-    public ResponseEntity<TraineeUpdateResponse> updateProfile(AuthenticationRequest request, @PathVariable String username, @Valid @RequestBody TraineeUpdateRequest updateRequest) {
+    public ResponseEntity<TraineeUpdateResponse> updateProfile(AuthenticationRequest request, @PathVariable String username,
+                                                               @Valid @RequestBody TraineeUpdateRequest updateRequest) {
         TraineeProfile profile = gymFacade.updateTrainee(request, username, traineeWebMapper.toProfileUpdate(updateRequest));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(traineeWebMapper.toUpdateResponse(profile));
     }
@@ -60,5 +60,19 @@ public class TraineeController {
         if (statusRequest.isActive()) gymFacade.activateTrainee(request, username);
         else gymFacade.deactivateTrainee(request, username);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{username}/unassigned-trainers")
+    public ResponseEntity<List<TrainerSummaryResponse>> getUnassignedTrainers(AuthenticationRequest request, @PathVariable String username) {
+        List<Trainer> trainers = gymFacade.getUnassignedTrainers(request, username);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toSummaryResponseList(trainers));
+    }
+
+    @PutMapping("/{username}/trainers")
+    public ResponseEntity<List<TrainerSummaryResponse>> updateTrainers(AuthenticationRequest request, @PathVariable String username,
+                                                                       @Valid @RequestBody TrainerAssignmentUpdateRequest assignmentRequest) {
+        TrainerAssignmentRequest assignment = traineeWebMapper.toAssignmentRequest(assignmentRequest);
+        List<Trainer> trainers = gymFacade.updateTraineeTrainers(request, username, assignment);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toSummaryResponseList(trainers));
     }
 }

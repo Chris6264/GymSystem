@@ -8,11 +8,14 @@ import com.epam.training.domain.model.TrainingType;
 import com.epam.training.infrastructure.web.dto.request.TrainerRegistrationRequest;
 import com.epam.training.infrastructure.web.dto.request.TrainerUpdateRequest;
 import com.epam.training.infrastructure.web.dto.response.TrainerProfileResponse;
+import com.epam.training.infrastructure.web.dto.response.TrainerSummaryResponse;
 import com.epam.training.infrastructure.web.dto.response.TrainerUpdateResponse;
 import com.epam.training.infrastructure.web.dto.response.TraineeSummaryResponse;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
+
+import java.util.List;
 
 @Mapper(componentModel = "spring", uses = TrainingTypeWebMapper.class, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface TrainerWebMapper {
@@ -33,6 +36,11 @@ public interface TrainerWebMapper {
 
     @Mapping(target = "isActive", source = "active")
     TrainerUpdateResponse toUpdateResponse(TrainerProfile profile);
+
+    @Mapping(target = "username", source = "userName")
+    TrainerSummaryResponse toSummaryResponse(Trainer trainer);
+
+    List<TrainerSummaryResponse> toSummaryResponseList(List<Trainer> trainers);
 
     TraineeSummaryResponse toSummaryResponse(TraineeSummary summary);
 
