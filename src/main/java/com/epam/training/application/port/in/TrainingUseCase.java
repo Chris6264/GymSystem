@@ -1,10 +1,6 @@
 package com.epam.training.application.port.in;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.TrainingSummary;
-import com.epam.training.application.dto.TraineeTrainingCriteria;
-import com.epam.training.application.dto.TrainerTrainingCriteria;
-import com.epam.training.application.dto.TrainingCreationRequest;
+import com.epam.training.application.dto.*;
 import com.epam.training.domain.model.Training;
 import java.util.List;
 import java.util.Optional;
@@ -14,7 +10,7 @@ public interface TrainingUseCase {
 
     Optional<Training> select(AuthenticationRequest request, Long trainingId);
 
-    List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, TraineeTrainingCriteria criteria);
+    List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, String username, TraineeTrainingCriteria criteria);
 
-    List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, TrainerTrainingCriteria criteria);
+    List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, String username, TrainerTrainingCriteria criteria);
 }
