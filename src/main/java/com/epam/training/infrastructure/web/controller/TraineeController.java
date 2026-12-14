@@ -10,6 +10,7 @@ import com.epam.training.infrastructure.web.dto.response.*;
 import com.epam.training.infrastructure.web.mapper.RegistrationWebMapper;
 import com.epam.training.infrastructure.web.mapper.TraineeWebMapper;
 import com.epam.training.infrastructure.web.mapper.TrainerWebMapper;
+import com.epam.training.infrastructure.web.mapper.TrainingWebMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -25,6 +26,7 @@ public class TraineeController {
     private final GymFacade gymFacade;
     private final TraineeWebMapper traineeWebMapper;
     private final TrainerWebMapper trainerWebMapper;
+    private final TrainingWebMapper trainingWebMapper;
     private final RegistrationWebMapper registrationWebMapper;
 
     @PostMapping
@@ -74,5 +76,13 @@ public class TraineeController {
         TrainerAssignmentRequest assignment = traineeWebMapper.toAssignmentRequest(assignmentRequest);
         List<Trainer> trainers = gymFacade.updateTraineeTrainers(request, username, assignment);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toSummaryResponseList(trainers));
+    }
+
+    @GetMapping("/{username}/trainings")
+    public ResponseEntity<List<TraineeTrainingResponse>> getTrainings(AuthenticationRequest request, @PathVariable String username,
+                                                                      @Valid @ModelAttribute TraineeTrainingFilterRequest filters) {
+        TraineeTrainingCriteria criteria = trainingWebMapper.toCriteria(filters);
+        List<TrainingSummary> trainings = gymFacade.getTraineeTrainings(request, username, criteria);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainingWebMapper.toTraineeResponseList(trainings));
     }
 }
