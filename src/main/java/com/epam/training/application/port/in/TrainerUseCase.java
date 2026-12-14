@@ -10,11 +10,11 @@ import java.util.Optional;
 public interface TrainerUseCase {
     ProfileCreationResult<Trainer> create(Trainer trainer);
 
-    TrainerProfile update(AuthenticationRequest request, TrainerProfileUpdate profile);
+    Optional<TrainerProfile> select(AuthenticationRequest request, String username);
 
-    Optional<TrainerProfile> select(AuthenticationRequest request);
+    TrainerProfile update(AuthenticationRequest request, String username, TrainerProfileUpdate profile);
 
-    void activate(AuthenticationRequest request);
+    void activate(AuthenticationRequest request, String username);
 
-    void deactivate(AuthenticationRequest request);
+    void deactivate(AuthenticationRequest request, String username);
 }

@@ -57,13 +57,11 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     public ProfileCreationResult<Trainer> create(Trainer trainer) {
-
         log.debug("Trainer creation requested");
 
         TrainerValidationService.validateForCreation(trainer);
 
         String initialPassword = userCredentialsService.generateCredentials(trainer);
-
         Trainer createdTrainer = trainerDao.create(trainer);
 
         createdTrainer.setPassword(null);
@@ -74,17 +72,15 @@ public class TrainerService implements TrainerUseCase {
     }
 
     @Override
-    public TrainerProfile update(AuthenticationRequest request, TrainerProfileUpdate profile) {
+    public TrainerProfile update(AuthenticationRequest request, String username, TrainerProfileUpdate profile) {
         log.debug("Trainer profile update requested");
 
-        authenticationGuard.requireTrainer(request);
+        authenticationGuard.requireTrainer(request, username);
 
         if (profile == null) throw new ValidationException("Trainer profile update cannot be null");
-
         if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
-        Trainer existing = trainerDao
-                .selectByUsername(request.username())
+        Trainer existing = trainerDao.selectByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
 
         Trainer updated = new Trainer(
@@ -109,38 +105,38 @@ public class TrainerService implements TrainerUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<TrainerProfile> select(AuthenticationRequest request) {
+    public Optional<TrainerProfile> select(AuthenticationRequest request, String username) {
         log.debug("Trainer profile selection requested");
 
-        authenticationGuard.requireTrainer(request);
+        authenticationGuard.requireTrainer(request, username);
 
-        return trainerDao.selectByUsername(request.username()).map(this::toProfile);
+        return trainerDao.selectByUsername(username).map(this::toProfile);
     }
 
     @Override
-    public void activate(AuthenticationRequest request) {
-        changeStatus(request, true);
+    public void activate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, true);
     }
 
     @Override
-    public void deactivate(AuthenticationRequest request) {
-        changeStatus(request, false);
+    public void deactivate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, false);
     }
 
-    private void changeStatus(AuthenticationRequest request, boolean active){
-        authenticationGuard.requireTrainer(request);
+    private void changeStatus(AuthenticationRequest request, String username, boolean active) {
+        authenticationGuard.requireTrainer(request, username);
 
-        userStatusService.changeStatus(request.username(),active);
+        userStatusService.changeStatus(username, active);
     }
 
-    private TrainerProfile toProfile(Trainer trainer){
+    private TrainerProfile toProfile(Trainer trainer) {
         return new TrainerProfile(
                 trainer.getUserName(),
                 trainer.getFirstName(),
                 trainer.getLastName(),
                 trainer.getSpecialization(),
                 trainer.isActive(),
-                traineeDao.findAssignedByTrainerUsername(trainer.getUserName()
-                ));
+                traineeDao.findAssignedByTrainerUsername(trainer.getUserName())
+        );
     }
 }
