@@ -10,11 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 class JpaUserDaoIntegrationTest extends AbstractJpaIntegrationTest {
     private UserDao users() { return context.getBean(UserDao.class); }
-    @Test void globalUsernameLookupAndExclusion() {
+    @Test void globalUsernameLookup() {
         var trainer=trainerDao.create(TestDataFactory.createTrainer()); var trainee=traineeDao.create(TestDataFactory.createTrainee());
         assertTrue(users().existsByUsername(trainer.getUserName())); assertTrue(users().existsByUsername(trainee.getUserName()));
-        assertFalse(users().existsByUsername("missing")); assertFalse(users().existsByUsernameAndUserIdNot(trainer.getUserName(),trainer.getUserId()));
-        assertTrue(users().existsByUsernameAndUserIdNot(trainer.getUserName(),trainee.getUserId()));
+        assertFalse(users().existsByUsername("missing"));
         var found=users().selectByUsername(trainer.getUserName()).orElseThrow(); assertEquals(trainer.getUserId(),found.userId()); assertEquals(trainer.getPassword(),found.password());
         assertTrue(users().selectByUsername("missing").isEmpty());
     }

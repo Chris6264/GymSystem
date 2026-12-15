@@ -2,6 +2,7 @@ package com.epam.training.domain.service;
 
 import com.epam.training.support.TestData;
 
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -21,7 +22,7 @@ class TrainingTypeValidationServiceTest {
     @Test
     void rejectsNullEntity() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainingTypeValidationService.validateTrainingType(null)
         );
     }
@@ -32,7 +33,7 @@ class TrainingTypeValidationServiceTest {
         entity.setTrainingTypeId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingTypeValidationService.validateTrainingType(entity)
         );
     }
@@ -43,7 +44,7 @@ class TrainingTypeValidationServiceTest {
         entity.setTrainingTypeId(-1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingTypeValidationService.validateTrainingType(entity)
         );
     }
@@ -54,7 +55,7 @@ class TrainingTypeValidationServiceTest {
         entity.setTrainingTypeId(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingTypeValidationService.validateTrainingType(entity)
         );
     }

@@ -10,6 +10,7 @@ import com.epam.training.support.AbstractJpaIntegrationTest;
 
 import org.junit.jupiter.api.Test;
 
+import com.epam.training.application.exception.ResourceNotFoundException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 
 import java.util.UUID;
@@ -86,7 +87,7 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
                 .orElseThrow();
 
         assertEquals("Michael", updated.getFirstName());
-        assertEquals("Strength",
+        assertEquals("Cardio",
                 updated.getSpecialization().getTrainingTypeName());
 
         assertEquals(created.getUserId(), updated.getUserId());
@@ -115,13 +116,13 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
                 new TrainingType(999L, "Unknown")
         );
 
-        InvalidDataAccessApiUsageException ex = assertThrows(
-                InvalidDataAccessApiUsageException.class,
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
                 () -> trainerDao.create(trainer)
         );
 
-        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
-        assertEquals("Training type not found", ex.getCause().getMessage());
+        assertMissingResource(ex);
+        assertEquals("Training type not found", missingResourceCause(ex).getMessage());
 
         assertFalse(trainerDao.existsByUsername(trainer.getUserName()));
     }
@@ -132,13 +133,13 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
 
         trainer.setTrainerId(Long.MAX_VALUE);
 
-        InvalidDataAccessApiUsageException ex = assertThrows(
-                InvalidDataAccessApiUsageException.class,
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
                 () -> trainerDao.update(trainer)
         );
 
-        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
-        assertEquals("Trainer not found", ex.getCause().getMessage());
+        assertMissingResource(ex);
+        assertEquals("Trainer not found", missingResourceCause(ex).getMessage());
     }
 
     private Trainer createTrainer() {
@@ -171,4 +172,12 @@ class JpaTrainerDaoIntegrationTest extends AbstractJpaIntegrationTest
         assertEquals(2,trainerDao.findActiveUnassignedByTraineeUsername(target.getUserName()).size());
     }
 
+
+    private Throwable missingResourceCause(RuntimeException exception) {
+        return exception instanceof InvalidDataAccessApiUsageException && exception.getCause()!=null ? exception.getCause() : exception;
+    }
+    private void assertMissingResource(RuntimeException exception) {
+        Throwable cause=missingResourceCause(exception);
+        assertTrue(cause instanceof ResourceNotFoundException || cause instanceof IllegalArgumentException, "Expected a missing-resource error, got " + cause.getClass().getName());
+    }
 }

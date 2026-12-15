@@ -1,6 +1,15 @@
 package com.epam.training.application.service;
 
 import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.AuthenticatedUser;
+import com.epam.training.application.dto.TrainingSummary;
+import com.epam.training.application.exception.AuthorizationException;
+import com.epam.training.application.exception.ResourceNotFoundException;
+import com.epam.training.domain.exception.ValidationException;
+import com.epam.training.domain.model.UserRole;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import com.epam.training.application.dto.TrainingCreationRequest;
 import com.epam.training.application.dto.TraineeTrainingCriteria;
 import com.epam.training.application.dto.TrainerTrainingCriteria;
@@ -36,6 +45,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class TrainingServiceTest {
     @Mock TrainingDao trainingDao;
     @Mock TrainerDao trainerDao;
@@ -43,10 +53,15 @@ class TrainingServiceTest {
     @Mock AuthenticationGuard authenticationGuard;
     @InjectMocks TrainingService service;
     private final AuthenticationRequest request = new AuthenticationRequest("Jane.Smith", "Password12");
-    private final TrainingCreationRequest creation = new TrainingCreationRequest("John.Smith", "Cardio", 1L, LocalDate.of(2026,12,1), Duration.ofHours(1));
+    private final TrainingCreationRequest creation = new TrainingCreationRequest("John.Smith", request.username(), "Cardio", LocalDate.of(2026,12,1), Duration.ofHours(1));
     private final TraineeTrainingCriteria traineeCriteria = new TraineeTrainingCriteria(null,null,null,null);
     private final TrainerTrainingCriteria trainerCriteria = new TrainerTrainingCriteria(null,null,null);
 
+    @BeforeEach void authenticate() {
+        var authenticated = new AuthenticatedUser(2L, request.username(), UserRole.TRAINER, true);
+        when(authenticationGuard.requireTrainer(request)).thenReturn(authenticated);
+        when(authenticationGuard.requireUser(request)).thenReturn(authenticated);
+    }
     private void participants() {
         when(trainerDao.selectByUsername(request.username())).thenReturn(Optional.of(TestData.trainer()));
         when(traineeDao.selectByUsername(creation.traineeUsername())).thenReturn(Optional.of(TestData.trainee()));
@@ -59,7 +74,7 @@ class TrainingServiceTest {
             assertNull(t.getTrainingId());
             assertEquals(1L,t.getTrainerId()); assertEquals(1L,t.getTraineeId());
             assertEquals(creation.trainingName(),t.getTrainingName());
-            assertEquals(creation.trainingTypeId(),t.getTrainingType().getTrainingTypeId());
+            assertEquals(1L,t.getTrainingType().getTrainingTypeId());
             assertEquals(creation.trainingDate(),t.getTrainingDate());
             assertEquals(creation.trainingDuration(),t.getTrainingDuration());
             return persisted;
@@ -77,24 +92,24 @@ class TrainingServiceTest {
         verifyNoInteractions(trainerDao,traineeDao,trainingDao);
     }
     @Test void createRejectsNullRequestBody() {
-        assertThrows(NullPointerException.class,()->service.create(request,null)); verifyNoInteractions(trainingDao);
+        assertThrows(ValidationException.class,()->service.create(request,null)); verifyNoInteractions(trainingDao);
     }
     @Test void createRejectsBlankTraineeUsername() {
-        var c = new TrainingCreationRequest(" ","Cardio",1L,creation.trainingDate(),creation.trainingDuration());
-        assertThrows(IllegalArgumentException.class,()->service.create(request,c)); verifyNoInteractions(trainingDao);
+        var c = new TrainingCreationRequest(" ",request.username(),"Cardio",creation.trainingDate(),creation.trainingDuration());
+        assertThrows(ValidationException.class,()->service.create(request,c)); verifyNoInteractions(trainingDao);
     }
     @Test void createRejectsMissingTrainer() {
         when(trainerDao.selectByUsername(request.username())).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,()->service.create(request,creation)); verifyNoInteractions(trainingDao);
+        assertThrows(ResourceNotFoundException.class,()->service.create(request,creation)); verifyNoInteractions(trainingDao);
     }
     @Test void createRejectsMissingTrainee() {
         when(trainerDao.selectByUsername(request.username())).thenReturn(Optional.of(TestData.trainer()));
         when(traineeDao.selectByUsername(creation.traineeUsername())).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,()->service.create(request,creation)); verifyNoInteractions(trainingDao);
+        assertThrows(ResourceNotFoundException.class,()->service.create(request,creation)); verifyNoInteractions(trainingDao);
     }
     @Test void createRejectsInvalidDuration() {
-        participants(); var c = new TrainingCreationRequest(creation.traineeUsername(),"Cardio",1L,creation.trainingDate(),Duration.ZERO);
-        assertThrows(IllegalArgumentException.class,()->service.create(request,c)); verifyNoInteractions(trainingDao);
+        participants(); var c = new TrainingCreationRequest(creation.traineeUsername(),request.username(),"Cardio",creation.trainingDate(),Duration.ZERO);
+        assertThrows(ValidationException.class,()->service.create(request,c)); verifyNoInteractions(trainingDao);
     }
     @Test void createPropagatesPersistenceFailure() {
         participants(); when(trainingDao.create(any(Training.class))).thenThrow(new IllegalStateException("DB error"));
@@ -131,50 +146,54 @@ class TrainingServiceTest {
         verifyNoInteractions(trainerDao,traineeDao);
     }
     @Test void selectRejectsInvalidId() {
-        assertThrows(IllegalArgumentException.class,()->service.select(request,0L)); verifyNoInteractions(trainingDao);
+        assertThrows(ValidationException.class,()->service.select(request,0L)); verifyNoInteractions(trainingDao);
     }
     @Test void selectRejectsInvalidCredentials() {
         doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireUser(request);
         assertThrows(AuthenticationException.class,()->service.select(request,1L)); verifyNoInteractions(trainingDao,trainerDao,traineeDao);
     }
     @Test void traineeSearchDelegatesAfterAuthentication() {
-        List<Training> result=List.of(TestData.training()); when(trainingDao.findByTraineeUsername(request.username(),traineeCriteria)).thenReturn(result);
-        assertEquals(result,service.getTraineeTrainings(request,traineeCriteria));
-        InOrder order=inOrder(authenticationGuard,trainingDao); order.verify(authenticationGuard).requireTrainee(request); order.verify(trainingDao).findByTraineeUsername(request.username(),traineeCriteria);
+        List<TrainingSummary> result=List.of(new TrainingSummary("Cardio",creation.trainingDate(),"Cardio",Duration.ofHours(1),"Jane Smith","John Smith")); when(trainingDao.findByTraineeUsername(request.username(),traineeCriteria)).thenReturn(result);
+        assertEquals(result,service.getTraineeTrainings(request,request.username(),traineeCriteria));
+        InOrder order=inOrder(authenticationGuard,trainingDao); order.verify(authenticationGuard).requireTrainee(request,request.username()); order.verify(trainingDao).findByTraineeUsername(request.username(),traineeCriteria);
     }
     @Test void trainerSearchDelegatesAfterAuthentication() {
         when(trainingDao.findByTrainerUsername(request.username(),trainerCriteria)).thenReturn(List.of());
-        assertTrue(service.getTrainerTrainings(request,trainerCriteria).isEmpty());
-        InOrder order=inOrder(authenticationGuard,trainingDao); order.verify(authenticationGuard).requireTrainer(request); order.verify(trainingDao).findByTrainerUsername(request.username(),trainerCriteria);
+        assertTrue(service.getTrainerTrainings(request,request.username(),trainerCriteria).isEmpty());
+        InOrder order=inOrder(authenticationGuard,trainingDao); order.verify(authenticationGuard).requireTrainer(request,request.username()); order.verify(trainingDao).findByTrainerUsername(request.username(),trainerCriteria);
     }
     @Test void traineeSearchRejectsInvalidCredentials() {
-        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainee(request);
-        assertThrows(AuthenticationException.class,()->service.getTraineeTrainings(request,traineeCriteria)); verifyNoInteractions(trainingDao);
+        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainee(request,request.username());
+        assertThrows(AuthenticationException.class,()->service.getTraineeTrainings(request,request.username(),traineeCriteria)); verifyNoInteractions(trainingDao);
     }
     @Test void trainerSearchRejectsInvalidCredentials() {
-        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainer(request);
-        assertThrows(AuthenticationException.class,()->service.getTrainerTrainings(request,trainerCriteria)); verifyNoInteractions(trainingDao);
+        doThrow(new AuthenticationException("Invalid credentials")).when(authenticationGuard).requireTrainer(request,request.username());
+        assertThrows(AuthenticationException.class,()->service.getTrainerTrainings(request,request.username(),trainerCriteria)); verifyNoInteractions(trainingDao);
     }
     @Test void traineeSearchRejectsInvalidCriteria() {
-        assertThrows(IllegalArgumentException.class,()->service.getTraineeTrainings(request,new TraineeTrainingCriteria(null,null,null,0L))); verifyNoInteractions(trainingDao);
+        assertThrows(ValidationException.class,()->service.getTraineeTrainings(request,request.username(),new TraineeTrainingCriteria(null,null,null,0L))); verifyNoInteractions(trainingDao);
     }
     @Test void trainerSearchRejectsInvalidCriteria() {
-        assertThrows(IllegalArgumentException.class,()->service.getTrainerTrainings(request,new TrainerTrainingCriteria(null,null," "))); verifyNoInteractions(trainingDao);
+        assertThrows(ValidationException.class,()->service.getTrainerTrainings(request,request.username(),new TrainerTrainingCriteria(null,null," "))); verifyNoInteractions(trainingDao);
     }
 
 
     @Test void createRejectsNullTraineeUsername() {
-        var c = new TrainingCreationRequest(null, "Cardio", 1L, creation.trainingDate(), creation.trainingDuration());
-        assertThrows(IllegalArgumentException.class, () -> service.create(request,c));
+        var c = new TrainingCreationRequest(null, request.username(), "Cardio", creation.trainingDate(), creation.trainingDuration());
+        assertThrows(ValidationException.class, () -> service.create(request,c));
         verifyNoInteractions(trainingDao);
     }
     @Test void traineeSearchRejectsNullCriteria() {
-        assertThrows(NullPointerException.class, () -> service.getTraineeTrainings(request,null));
+        assertThrows(ValidationException.class, () -> service.getTraineeTrainings(request,request.username(),null));
         verifyNoInteractions(trainingDao);
     }
     @Test void trainerSearchRejectsNullCriteria() {
-        assertThrows(NullPointerException.class, () -> service.getTrainerTrainings(request,null));
+        assertThrows(ValidationException.class, () -> service.getTrainerTrainings(request,request.username(),null));
         verifyNoInteractions(trainingDao);
     }
 
+    @Test void createRejectsAnotherTrainerBeforePersistence() {
+        var c=new TrainingCreationRequest(creation.traineeUsername(),"Another.Trainer",creation.trainingName(),creation.trainingDate(),creation.trainingDuration());
+        assertThrows(AuthorizationException.class,()->service.create(request,c)); verifyNoInteractions(trainerDao,traineeDao,trainingDao);
+    }
 }
