@@ -17,8 +17,6 @@ public class UserMapper {
     public static void updateEntity(User domain, UserEntity entity) {
         entity.setFirstName(domain.getFirstName());
         entity.setLastName(domain.getLastName());
-        entity.setUserName(domain.getUserName());
-        entity.setPassword(domain.getPassword());
         entity.setActive(domain.isActive());
     }
 

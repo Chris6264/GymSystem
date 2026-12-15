@@ -3,6 +3,7 @@ package com.epam.training.domain.service;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.support.TestData;
 
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -31,7 +32,7 @@ class TrainerValidationServiceTest {
     @Test
     void rejectsNullEntityForCreation() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(null)
         );
     }
@@ -39,7 +40,7 @@ class TrainerValidationServiceTest {
     @Test
     void rejectsNullEntityForUpdate() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForUpdate(null)
         );
     }
@@ -50,7 +51,7 @@ class TrainerValidationServiceTest {
         entity.setTrainerId(1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(entity)
         );
     }
@@ -61,7 +62,7 @@ class TrainerValidationServiceTest {
         entity.setUserId(1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(entity)
         );
     }
@@ -72,7 +73,7 @@ class TrainerValidationServiceTest {
         entity.setTrainerId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForUpdate(entity)
         );
     }
@@ -83,7 +84,7 @@ class TrainerValidationServiceTest {
         entity.setTrainerId(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForUpdate(entity)
         );
     }
@@ -104,7 +105,7 @@ class TrainerValidationServiceTest {
         entity.setSpecialization(null);
 
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(entity)
         );
     }
@@ -115,7 +116,7 @@ class TrainerValidationServiceTest {
         entity.getSpecialization().setTrainingTypeId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(entity)
         );
     }
@@ -126,7 +127,7 @@ class TrainerValidationServiceTest {
         entity.setFirstName("");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainerValidationService.validateForCreation(entity)
         );
     }

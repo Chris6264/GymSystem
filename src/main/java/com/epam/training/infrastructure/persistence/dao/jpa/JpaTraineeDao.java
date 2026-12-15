@@ -1,5 +1,7 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
+import com.epam.training.application.dto.TraineeSummary;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
@@ -131,13 +133,39 @@ public class JpaTraineeDao implements TraineeDao {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<TraineeSummary> findAssignedByTrainerUsername(String trainerUsername) {
+        log.debug("Assigned trainees search requested");
+
+        List<TraineeSummary> trainees = entityManager.createQuery("""
+            SELECT te
+            FROM TraineeEntity te
+            JOIN FETCH te.user
+            JOIN te.trainers tr
+            WHERE tr.user.userName = :username
+            ORDER BY te.user.userName
+            """, TraineeEntity.class)
+                .setParameter("username", trainerUsername)
+                .getResultList()
+                .stream()
+                .map(trainee -> new TraineeSummary(
+                        trainee.getUser().getUserName(),
+                        trainee.getUser().getFirstName(),
+                        trainee.getUser().getLastName())).toList();
+
+        log.debug("Assigned trainees search completed. Results: {}", trainees.size());
+
+        return trainees;
+    }
+
     private TraineeEntity findRequired(Long id){
 
         TraineeEntity entity = entityManager.find(TraineeEntity.class,id);
 
         if(entity == null) {
             log.warn("Trainee not found. ID: {}", id);
-            throw new IllegalArgumentException("Trainee not found");
+            throw new ResourceNotFoundException("Trainee not found");
         }
 
         return entity;
@@ -154,9 +182,7 @@ public class JpaTraineeDao implements TraineeDao {
                 .getResultList()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainee not found"
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
     }
 
     private List<TrainerEntity> findTrainersByUsernames(Set<String> usernames) {
@@ -183,6 +209,6 @@ public class JpaTraineeDao implements TraineeDao {
 
         missingUsernames.removeAll(foundUsernames);
 
-        if (!missingUsernames.isEmpty()) throw new IllegalArgumentException("Trainers not found: " + missingUsernames);
+        if (!missingUsernames.isEmpty()) throw new ResourceNotFoundException("Trainers not found: " + missingUsernames);
     }
 }

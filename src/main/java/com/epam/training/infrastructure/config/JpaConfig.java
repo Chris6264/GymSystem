@@ -18,26 +18,21 @@ import java.util.Properties;
 @Slf4j
 @Configuration
 @EnableTransactionManagement
-@Import({DataSourceConfig.class,
-         DatabaseInitializerConfig.class
-})
+@Import({DataSourceConfig.class, DatabaseInitializerConfig.class})
 public class JpaConfig {
 
     @Bean
-    public LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource, Dotenv dotenv){
+    public LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource, Dotenv dotenv) {
         log.info("Configuring JPA EntityManagerFactory");
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
-
         LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
 
         factory.setDataSource(dataSource);
-
         factory.setPackagesToScan(
                 "com.epam.training.infrastructure.persistence.entity",
                 "com.epam.training.infrastructure.persistence.converter"
         );
-
         factory.setPersistenceUnitName("gymSystemPersistenceUnit");
         factory.setJpaVendorAdapter(vendorAdapter);
         factory.setJpaProperties(hibernateProperties(dotenv));
@@ -46,19 +41,17 @@ public class JpaConfig {
     }
 
     @Bean
-    public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory){
+    public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {
         log.info("Configuring JPA TransactionManager");
-
         return new JpaTransactionManager(entityManagerFactory);
     }
 
     @Bean
-    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor(){
+    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor() {
         return new PersistenceExceptionTranslationPostProcessor();
     }
 
     private Properties hibernateProperties(Dotenv dotenv) {
-
         Properties properties = new Properties();
 
         properties.setProperty("hibernate.hbm2ddl.auto", dotenv.get("HIBERNATE_DDL_AUTO", "validate"));

@@ -1,5 +1,6 @@
 package com.epam.training.infrastructure.persistence.dao.jpa;
 
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.out.UserDao;
 import com.epam.training.application.dto.UserCredentials;
 import com.epam.training.infrastructure.persistence.entity.UserEntity;
@@ -33,21 +34,6 @@ public class JpaUserDao implements UserDao {
     }
 
     @Override
-    public boolean existsByUsernameAndUserIdNot(String username, Long userId) {
-        return !entityManager.createQuery("""
-            SELECT u.userId
-            FROM UserEntity u
-            WHERE u.userName = :username
-            AND u.userId <> :userId
-            """, Long.class)
-                .setParameter("username", username)
-                .setParameter("userId", userId)
-                .setMaxResults(1)
-                .getResultList()
-                .isEmpty();
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Optional<UserCredentials> selectByUsername(String username) {
         return entityManager.createQuery("""
@@ -68,7 +54,7 @@ public class JpaUserDao implements UserDao {
 
         if(user == null){
             log.warn("Cannot update password. User ID: {} not found", userId);
-            throw new IllegalArgumentException("User not found");
+            throw new ResourceNotFoundException("User not found");
         }
 
         user.setPassword(encodedPassword);

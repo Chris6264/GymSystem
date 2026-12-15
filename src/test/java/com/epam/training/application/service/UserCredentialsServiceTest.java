@@ -36,20 +36,11 @@ class UserCredentialsServiceTest {
         when(passwordEncoder.encode(anyString())).thenReturn("hash"); service.generateCredentials(user);
         assertEquals("John.Smith2",user.getUserName()); verify(userDao).existsByUsername("John.Smith2");
     }
-    @Test void unchangedNamePreservesCredentials() {
-        Trainee existing=TestData.trainee(), updated=TestData.trainee(); updated.setUserName(null); updated.setPassword(null);
-        service.updateCredentials(existing,updated); assertEquals(existing.getUserName(),updated.getUserName()); assertEquals(existing.getPassword(),updated.getPassword());
-        verifyNoInteractions(userDao,passwordEncoder);
+    @Test void generatedCredentialsAreIndependentOfExistingUsername() {
+        Trainee user=TestData.trainee(); user.setUserName("Old.Name");
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        String raw=service.generateCredentials(user);
+        assertEquals("John.Smith",user.getUserName()); assertEquals(10,raw.length());
+        verify(passwordEncoder).encode(raw);
     }
-    @Test void changedNameExcludesCurrentIdentity() {
-        Trainee existing=TestData.trainee(),updated=TestData.trainee(); updated.setFirstName("Alex");
-        service.updateCredentials(existing,updated); assertEquals("Alex.Smith",updated.getUserName()); assertEquals(existing.getPassword(),updated.getPassword());
-        verify(userDao).existsByUsernameAndUserIdNot("Alex.Smith",existing.getUserId()); verifyNoInteractions(passwordEncoder);
-    }
-    @Test void changedNameResolvesCollision() {
-        Trainee existing=TestData.trainee(),updated=TestData.trainee(); updated.setLastName("Mendez");
-        when(userDao.existsByUsernameAndUserIdNot("John.Mendez",existing.getUserId())).thenReturn(true);
-        service.updateCredentials(existing,updated); assertEquals("John.Mendez1",updated.getUserName()); assertEquals(existing.getPassword(),updated.getPassword());
-    }
-
 }

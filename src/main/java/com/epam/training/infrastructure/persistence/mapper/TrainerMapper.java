@@ -7,9 +7,7 @@ import com.epam.training.infrastructure.persistence.entity.TrainingTypeEntity;
 public class TrainerMapper {
 
     public static TrainerEntity toEntity(Trainer domain, TrainingTypeEntity specialization) {
-        return new TrainerEntity(
-                UserMapper.toEntity(domain),
-                specialization
+        return new TrainerEntity(UserMapper.toEntity(domain), specialization
         );
     }
 
@@ -25,9 +23,7 @@ public class TrainerMapper {
         return trainer;
     }
 
-    public static void updateEntity(Trainer domain, TrainerEntity entity, TrainingTypeEntity specialization) {
+    public static void updateEntity(Trainer domain, TrainerEntity entity) {
         UserMapper.updateEntity(domain, entity.getUser());
-
-        entity.setSpecialization(specialization);
     }
 }

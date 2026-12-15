@@ -1,46 +1,51 @@
 package com.epam.training.application.security;
 
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.exception.AuthenticationException;
+import com.epam.training.application.exception.AuthorizationException;
 import com.epam.training.application.port.in.AuthenticationUseCase;
+import com.epam.training.domain.model.UserRole;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AuthenticationGuard {
+
     private final AuthenticationUseCase authenticationUseCase;
 
-    public AuthenticationGuard(AuthenticationUseCase authenticationUseCase) {
-        this.authenticationUseCase = authenticationUseCase;
+    public AuthenticatedUser requireUser(AuthenticationRequest request) {
+        if (request == null) throw new AuthenticationException("Authentication required");
+        return authenticationUseCase.authenticate(request.username(), request.password());
     }
 
-    public void requireUser(AuthenticationRequest request) {
-
-        if (request == null) denyAccess();
-
-        boolean authenticated = authenticationUseCase.authenticateTrainer(request.username(), request.password())
-                        || authenticationUseCase.authenticateTrainee(request.username(), request.password());
-
-        if (!authenticated) denyAccess();
+    public AuthenticatedUser requireTrainer(AuthenticationRequest request) {
+        return requireRole(request, UserRole.TRAINER);
     }
 
-    public void requireTrainer(AuthenticationRequest request) {
-        if (request == null || !authenticationUseCase.authenticateTrainer(request.username(), request.password())) {
-            denyAccess();
-        }
+    public AuthenticatedUser requireTrainee(AuthenticationRequest request) {
+        return requireRole(request, UserRole.TRAINEE);
     }
 
-    public void requireTrainee(AuthenticationRequest request) {
-        if (request == null || !authenticationUseCase.authenticateTrainee(request.username(), request.password())) {
-            denyAccess();
-        }
+    public AuthenticatedUser requireTrainer(AuthenticationRequest request, String username) {
+        return requireOwnership(requireTrainer(request), username);
     }
 
-    private void denyAccess() {
+    public AuthenticatedUser requireTrainee(AuthenticationRequest request, String username) {
+        return requireOwnership(requireTrainee(request), username);
+    }
 
-        log.warn("Authentication required or invalid credentials");
+    private AuthenticatedUser requireRole(AuthenticationRequest request, UserRole requiredRole) {
+        AuthenticatedUser user = requireUser(request);
+        if (user.role() != requiredRole) throw new AuthorizationException(requiredRole + " permissions required");
+        return user;
+    }
 
-        throw new AuthenticationException("Invalid credentials");
+    private AuthenticatedUser requireOwnership(AuthenticatedUser user, String username) {
+        if (!user.username().equals(username)) throw new AuthorizationException("Access to this profile is not allowed");
+        return user;
     }
 }

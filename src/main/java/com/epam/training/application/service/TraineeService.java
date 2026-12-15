@@ -1,26 +1,21 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TraineeProfileUpdate;
-import com.epam.training.application.dto.TrainerAssignmentRequest;
+import com.epam.training.application.dto.*;
+import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TraineeUseCase;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
+import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
-import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TraineeValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -56,19 +51,17 @@ public class TraineeService implements TraineeUseCase {
     }
 
     @Autowired
-    public void setTrainerDao(@Qualifier("jpaTrainerDao") TrainerDao trainerDao) {
+    public void setTrainerDao(TrainerDao trainerDao) {
         this.trainerDao = trainerDao;
     }
 
     @Override
     public ProfileCreationResult<Trainee> create(Trainee trainee) {
-
         log.debug("Trainee creation requested");
 
         TraineeValidationService.validateForCreation(trainee);
 
         String initialPassword = userCredentialsService.generateCredentials(trainee);
-
         Trainee createdTrainee = traineeDao.create(trainee);
 
         createdTrainee.setPassword(null);
@@ -79,19 +72,16 @@ public class TraineeService implements TraineeUseCase {
     }
 
     @Override
-    public Trainee update(AuthenticationRequest request, TraineeProfileUpdate profile) {
-
+    public TraineeProfile update(AuthenticationRequest request, String username, TraineeProfileUpdate profile) {
         log.debug("Trainee profile update requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
-        Objects.requireNonNull(profile, "Trainee profile update cannot be null");
+        if (profile == null) throw new ValidationException("Trainee profile update cannot be null");
+        if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
-        Trainee existing = traineeDao
-                .selectByUsername(request.username())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Trainee not found"
-                ));
+        Trainee existing = traineeDao.selectByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         Trainee updated = new Trainee(
                 existing.getUserId(),
@@ -99,7 +89,7 @@ public class TraineeService implements TraineeUseCase {
                 profile.lastName(),
                 existing.getUserName(),
                 existing.getPassword(),
-                existing.isActive(),
+                profile.active(),
                 existing.getTraineeId(),
                 profile.dateOfBirth(),
                 profile.address()
@@ -107,60 +97,39 @@ public class TraineeService implements TraineeUseCase {
 
         TraineeValidationService.validateForUpdate(updated);
 
-        userCredentialsService.updateCredentials(existing, updated);
-
         Trainee result = traineeDao.update(updated);
-
-        result.setPassword(null);
 
         log.debug("Trainee profile update processed. Trainee ID: {}", result.getTraineeId());
 
-        return result;
-    }
-
-    @Override
-    public void delete(Long id) {
-
-        log.debug("Trainee deletion requested. ID: {}", id);
-
-        IdValidationService.validateId(id, "Trainee ID");
-
-        traineeDao.delete(id);
-
-        log.debug("Trainee and associated trainings scheduled for deletion. ID: {}", id);
+        return toProfile(result);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Trainee> select(AuthenticationRequest request) {
-        log.debug("Trainee profile selection requested");
+    public Optional<TraineeProfile> select(AuthenticationRequest request, String username) {
+        authenticationGuard.requireTrainee(request, username);
 
-        authenticationGuard.requireTrainee(request);
-
-        return traineeDao.selectByUsername(request.username())
-                .map(trainee -> {
-                    trainee.setPassword(null);
-                    return trainee;
-                });
-        }
-
-    @Override
-    public void activate(AuthenticationRequest request) {
-        changeStatus(request, true);
+        return traineeDao.selectByUsername(username).map(this::toProfile);
     }
 
     @Override
-    public void deactivate(AuthenticationRequest request) {
-        changeStatus(request, false);
+    public void activate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, true);
     }
 
     @Override
-    public void delete(AuthenticationRequest request) {
+    public void deactivate(AuthenticationRequest request, String username) {
+        changeStatus(request, username, false);
+    }
+
+    @Override
+    public void delete(AuthenticationRequest request, String username) {
         log.debug("Trainee profile deletion requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
-        Trainee trainee = traineeDao.selectByUsername(request.username()).orElseThrow(() -> new IllegalArgumentException("Trainee not found"));
+        Trainee trainee = traineeDao.selectByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         traineeDao.delete(trainee.getTraineeId());
 
@@ -169,34 +138,31 @@ public class TraineeService implements TraineeUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request) {
+    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request, String username) {
+        log.debug("Active unassigned trainers search requested");
 
-        log.debug("Unassigned trainers search requested");
+        authenticationGuard.requireTrainee(request, username);
 
-        authenticationGuard.requireTrainee(request);
-
-        List<Trainer> trainers = trainerDao.findUnassignedByTraineeUsername(request.username());
-
+        List<Trainer> trainers = trainerDao.findActiveUnassignedByTraineeUsername(username);
         trainers.forEach(trainer -> trainer.setPassword(null));
 
-        log.debug("Unassigned trainers search processed. Results: {}", trainers.size());
+        log.debug("Active unassigned trainers search processed. Results: {}", trainers.size());
 
         return trainers;
     }
 
-    @Override
-    public List<Trainer> updateTrainers(AuthenticationRequest request, TrainerAssignmentRequest assignment) {
 
+    @Override
+    public List<Trainer> updateTrainers(AuthenticationRequest request, String username, TrainerAssignmentRequest assignment) {
         log.debug("Trainer assignment update requested");
 
-        authenticationGuard.requireTrainee(request);
+        authenticationGuard.requireTrainee(request, username);
 
-        Objects.requireNonNull(assignment, "Trainer assignment request cannot be null");
+        if (assignment == null) throw new ValidationException("Trainer assignment request cannot be null");
 
         validateTrainerUsernames(assignment.trainerUsernames());
 
-        List<Trainer> trainers = traineeDao.updateTrainers(request.username(), assignment.trainerUsernames());
-
+        List<Trainer> trainers = traineeDao.updateTrainers(username, assignment.trainerUsernames());
         trainers.forEach(trainer -> trainer.setPassword(null));
 
         log.debug("Trainer assignment update processed. Trainers: {}", trainers.size());
@@ -204,17 +170,27 @@ public class TraineeService implements TraineeUseCase {
         return trainers;
     }
 
-    private void changeStatus(AuthenticationRequest request, boolean active) {
-        authenticationGuard.requireTrainee(request);
+    private void changeStatus(AuthenticationRequest request, String username, boolean active) {
+        authenticationGuard.requireTrainee(request, username);
 
-        userStatusService.changeStatus(request.username(), active);
+        userStatusService.changeStatus(username, active);
     }
 
     private void validateTrainerUsernames(Set<String> usernames) {
         for (String username : usernames) {
-            if (username == null || username.isBlank()) {
-                throw new IllegalArgumentException("Trainer username cannot be null or blank");
-            }
+            if (username == null || username.isBlank()) throw new ValidationException("Trainer username cannot be null or blank");
         }
+    }
+
+    private TraineeProfile toProfile(Trainee trainee) {
+        return new TraineeProfile(
+                trainee.getUserName(),
+                trainee.getFirstName(),
+                trainee.getLastName(),
+                trainee.getDateOfBirth(),
+                trainee.getAddress(),
+                trainee.isActive(),
+                trainerDao.findAssignedByTraineeUsername(trainee.getUserName())
+        );
     }
 }
