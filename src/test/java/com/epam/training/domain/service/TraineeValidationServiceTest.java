@@ -3,6 +3,7 @@ package com.epam.training.domain.service;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.support.TestData;
 
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -33,7 +34,7 @@ class TraineeValidationServiceTest {
     @Test
     void rejectsNullEntityForCreation() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(null)
         );
     }
@@ -41,7 +42,7 @@ class TraineeValidationServiceTest {
     @Test
     void rejectsNullEntityForUpdate() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForUpdate(null)
         );
     }
@@ -52,7 +53,7 @@ class TraineeValidationServiceTest {
         entity.setTraineeId(1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(entity)
         );
     }
@@ -63,7 +64,7 @@ class TraineeValidationServiceTest {
         entity.setUserId(1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(entity)
         );
     }
@@ -74,7 +75,7 @@ class TraineeValidationServiceTest {
         entity.setTraineeId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForUpdate(entity)
         );
     }
@@ -85,7 +86,7 @@ class TraineeValidationServiceTest {
         entity.setTraineeId(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForUpdate(entity)
         );
     }
@@ -106,7 +107,7 @@ class TraineeValidationServiceTest {
         entity.setDateOfBirth(LocalDate.now().plusDays(1));
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(entity)
         );
     }
@@ -147,7 +148,7 @@ class TraineeValidationServiceTest {
         entity.setAddress(" ");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(entity)
         );
     }
@@ -178,7 +179,7 @@ class TraineeValidationServiceTest {
         entity.setLastName("");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TraineeValidationService.validateForCreation(entity)
         );
     }

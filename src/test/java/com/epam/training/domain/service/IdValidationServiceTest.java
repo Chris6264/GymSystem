@@ -1,5 +1,6 @@
 package com.epam.training.domain.service;
 
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,13 +18,11 @@ class IdValidationServiceTest {
     @ParameterizedTest
     @ValueSource(longs = {-1L, 0L})
     void rejectsInvalidId(Long id) {
-        assertThrows(IllegalArgumentException.class, () -> IdValidationService.validateId(id, "ID"));
+        assertThrows(ValidationException.class, () -> IdValidationService.validateId(id, "ID"));
     }
 
     @Test
     void rejectsNullId() {
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> IdValidationService.validateId(null, "ID"));
-        assertTrue(exception instanceof NullPointerException
-                || exception instanceof IllegalArgumentException);
+        assertThrows(ValidationException.class, () -> IdValidationService.validateId(null, "ID"));
     }
 }

@@ -1,6 +1,7 @@
 package com.epam.training.domain.service;
 
 import com.epam.training.support.TestData;
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -20,7 +21,7 @@ class UserValidationServiceTest {
     @Test
     void rejectsNullEntity() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> UserValidationService.validateUser(null)
         );
     }
@@ -41,7 +42,7 @@ class UserValidationServiceTest {
         entity.setFirstName("");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> UserValidationService.validateUser(entity)
         );
     }
@@ -52,7 +53,7 @@ class UserValidationServiceTest {
         entity.setLastName(" ");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> UserValidationService.validateUser(entity)
         );
     }
@@ -63,7 +64,7 @@ class UserValidationServiceTest {
         entity.setFirstName(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> UserValidationService.validateUser(entity)
         );
     }
@@ -74,7 +75,7 @@ class UserValidationServiceTest {
         entity.setLastName(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> UserValidationService.validateUser(entity)
         );
     }

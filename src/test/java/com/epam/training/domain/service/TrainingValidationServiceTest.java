@@ -3,6 +3,7 @@ package com.epam.training.domain.service;
 import com.epam.training.domain.model.Training;
 import com.epam.training.support.TestData;
 
+import com.epam.training.domain.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -24,7 +25,7 @@ class TrainingValidationServiceTest {
     @Test
     void rejectsNullEntity() {
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(null)
         );
     }
@@ -35,7 +36,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingId(1L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -46,7 +47,7 @@ class TrainingValidationServiceTest {
         entity.setTraineeId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -57,7 +58,7 @@ class TrainingValidationServiceTest {
         entity.setTraineeId(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -68,7 +69,7 @@ class TrainingValidationServiceTest {
         entity.setTrainerId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -79,7 +80,7 @@ class TrainingValidationServiceTest {
         entity.setTrainerId(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -90,7 +91,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingName("");
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -101,7 +102,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingName(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -112,7 +113,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingType(null);
 
         assertThrows(
-                NullPointerException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -123,7 +124,7 @@ class TrainingValidationServiceTest {
         entity.getTrainingType().setTrainingTypeId(0L);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -144,7 +145,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingDate(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -155,7 +156,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingDuration(null);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -166,7 +167,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingDuration(Duration.ZERO);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -177,7 +178,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingDuration(Duration.ofMinutes(-1));
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }
@@ -188,7 +189,7 @@ class TrainingValidationServiceTest {
         entity.setTrainingDuration(Duration.ofMillis(1500));
 
         assertThrows(
-                IllegalArgumentException.class,
+                ValidationException.class,
                 () -> TrainingValidationService.validateForCreation(entity)
         );
     }

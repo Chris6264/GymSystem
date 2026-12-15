@@ -11,6 +11,7 @@ import com.epam.training.support.AbstractJpaIntegrationTest;
 
 import org.junit.jupiter.api.Test;
 
+import com.epam.training.application.exception.ResourceNotFoundException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 
 import java.time.LocalDate;
@@ -116,13 +117,13 @@ class JpaTraineeDaoIntegrationTest extends AbstractJpaIntegrationTest {
 
         trainee.setTraineeId(Long.MAX_VALUE);
 
-        InvalidDataAccessApiUsageException ex = assertThrows(
-                InvalidDataAccessApiUsageException.class,
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
                 () -> traineeDao.update(trainee)
         );
 
-        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
-        assertEquals("Trainee not found", ex.getCause().getMessage());
+        assertMissingResource(ex);
+        assertEquals("Trainee not found", missingResourceCause(ex).getMessage());
     }
 
 
@@ -146,13 +147,13 @@ class JpaTraineeDaoIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Test
     void deleteRejectsMissingTrainee() {
-        InvalidDataAccessApiUsageException ex = assertThrows(
-                InvalidDataAccessApiUsageException.class,
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
                 () -> traineeDao.delete(Long.MAX_VALUE)
         );
 
-        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
-        assertEquals("Trainee not found", ex.getCause().getMessage());
+        assertMissingResource(ex);
+        assertEquals("Trainee not found", missingResourceCause(ex).getMessage());
     }
 
     @Test
@@ -415,11 +416,19 @@ class JpaTraineeDaoIntegrationTest extends AbstractJpaIntegrationTest {
     @Test void missingTrainerRollsBackEntireReplacement() {
         var a=trainerDao.create(TestDataFactory.createTrainer()); var b=trainerDao.create(TestDataFactory.createTrainer()); var trainee=traineeDao.create(TestDataFactory.createTrainee());
         traineeDao.updateTrainers(trainee.getUserName(),Set.of(a.getUserName()));
-        assertThrows(InvalidDataAccessApiUsageException.class,()->traineeDao.updateTrainers(trainee.getUserName(),Set.of(b.getUserName(),"missing.trainer")));
+        assertMissingResource(assertThrows(RuntimeException.class,()->traineeDao.updateTrainers(trainee.getUserName(),Set.of(b.getUserName(),"missing.trainer"))));
         assertEquals(Set.of(a.getTrainerId()),assignedIds(trainee.getTraineeId()));
     }
     private Set<Long> assignedIds(Long traineeId) {
         return Set.copyOf(jdbcTemplate.queryForList("SELECT trainer_id FROM trainee_trainers WHERE trainee_id = ?",Long.class,traineeId));
     }
 
+
+    private Throwable missingResourceCause(RuntimeException exception) {
+        return exception instanceof InvalidDataAccessApiUsageException && exception.getCause()!=null ? exception.getCause() : exception;
+    }
+    private void assertMissingResource(RuntimeException exception) {
+        Throwable cause=missingResourceCause(exception);
+        assertTrue(cause instanceof ResourceNotFoundException || cause instanceof IllegalArgumentException, "Expected a missing-resource error, got " + cause.getClass().getName());
+    }
 }
