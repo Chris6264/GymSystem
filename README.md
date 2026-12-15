@@ -6,12 +6,14 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 ![Build](https://img.shields.io/badge/Build-Maven-C71A36)
-![Tests](https://img.shields.io/badge/Tests-passing-brightgreen)
-![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.53%25-brightgreen)
+![Release](https://img.shields.io/badge/Release-v3.0.0-blue)
+![API](https://img.shields.io/badge/REST-17%20endpoints-blue)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D)
+![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.51%25-brightgreen)
 
-A Spring-based Gym CRM system developed as part of the **EPAM Java Specialization Program — Hibernate module**. It manages trainer profiles, trainee profiles, training sessions and trainer assignments using PostgreSQL, Hibernate ORM and a hexagonal architecture.
+A Gym CRM REST API developed as part of the **EPAM Java Specialization Program — REST module**. It manages trainer and trainee profiles, training sessions and trainer assignments using Spring MVC, embedded Apache Tomcat, PostgreSQL and Hibernate ORM.
 
-This module evolves the previous Spring Core implementation from in-memory storage to relational persistence, adding authentication, BCrypt password hashing, dynamic queries, transaction management and database integration tests. It uses Java-based Spring configuration without Spring Boot or XML bean definitions.
+Version 3.0.0 extends the Spring Core and Hibernate modules with 17 HTTP operations, Basic authentication, role and ownership enforcement, request validation, standardized errors, transaction-correlated logging and automatically generated OpenAPI documentation. The project follows hexagonal architecture and uses Java-based Spring configuration without a Spring Boot application or XML bean definitions.
 
 ## Contents
 
@@ -22,36 +24,24 @@ This module evolves the previous Spring Core implementation from in-memory stora
 - [Getting started](#getting-started)
 - [Database model](#database-model)
 - [Authentication and business rules](#authentication-and-business-rules)
-- [Application API](#application-api)
+- [REST API](#rest-api)
+- [OpenAPI and Swagger UI](#openapi-and-swagger-ui)
 - [Testing and code coverage](#testing-and-code-coverage)
 - [Logging](#logging)
 - [Troubleshooting](#troubleshooting)
-- [Scope and limitations](#scope-and-limitations)
 
 ## Features
 
-| # | Functional requirement | Application entry point (`GymFacade`) |
-|---:|---|---|
-| 1 | Create trainer profile | `createTrainer` |
-| 2 | Create trainee profile | `createTrainee` |
-| 3 | Authenticate trainee | `authenticateTrainee` |
-| 4 | Authenticate trainer | `authenticateTrainer` |
-| 5 | Select trainer profile by username | `selectTrainer` |
-| 6 | Select trainee profile by username | `selectTrainee` |
-| 7 | Change trainee password | `changeTraineePassword` |
-| 8 | Change trainer password | `changeTrainerPassword` |
-| 9 | Update trainer profile | `updateTrainer` |
-| 10 | Update trainee profile | `updateTrainee` |
-| 11 | Activate/deactivate trainee | `activateTrainee`, `deactivateTrainee` |
-| 12 | Activate/deactivate trainer | `activateTrainer`, `deactivateTrainer` |
-| 13 | Delete trainee profile | `deleteTrainee` |
-| 14 | Query trainee trainings by criteria | `getTraineeTrainings` |
-| 15 | Query trainer trainings by criteria | `getTrainerTrainings` |
-| 16 | Add training | `createTraining` |
-| 17 | List trainers not assigned to a trainee | `getUnassignedTrainers` |
-| 18 | Update trainee's trainer list | `updateTraineeTrainers` |
-
-An additional authenticated and ownership-restricted `selectTraining` operation retrieves a training by ID.
+- Public trainer and trainee registration with generated unique credentials.
+- HTTP Basic authentication and password changes with BCrypt hashing.
+- Profile retrieval, updates, activation and deactivation; trainee hard deletion with cascading cleanup.
+- Trainer assignment replacement and discovery of active unassigned trainers.
+- Training creation and owner-scoped searches with optional filters.
+- Read-only training type catalog.
+- Jakarta Bean Validation, centralized ProblemDetail responses and HTTP status codes.
+- Request/response summaries, transaction identifiers and credential redaction.
+- Automatically generated OpenAPI specification and interactive Swagger UI.
+- Unit, MockMvc and PostgreSQL integration tests with JaCoCo coverage.
 
 ## Architecture
 
@@ -59,8 +49,16 @@ The project follows **Hexagonal Architecture (Ports and Adapters)**. Domain mode
 
 ```mermaid
 flowchart TD
+    Client[HTTP client / Swagger UI] --> Tomcat[Embedded Tomcat]
+    Tomcat --> Filter[Request logging filter / MDC]
+    Filter --> MVC[Spring MVC DispatcherServlet]
+    MVC --> Controllers[REST controllers]
+    MVC --> Errors[Global exception handler]
+    Controllers --> Facade[GymFacade]
+    Controllers --> WebMapper[Web DTO mappers]
     Main[Main] --> Context[Spring ApplicationContext]
-    Context -. wires .-> Facade[GymFacade]
+    Context -. wires .-> MVC
+    Context -. wires .-> Facade
     Facade --> In[Input ports / Use cases]
     In --> Services[Application services]
     Services --> Domain[Domain models and validation]
@@ -81,7 +79,7 @@ flowchart TD
 |---|---|
 | Domain | Business models, validation and credential generation rules |
 | Application | Use cases, DTOs, authentication, authorization, orchestration and output ports |
-| Infrastructure | JPA entities, DAO adapters, mappers, converters, BCrypt and Spring configuration |
+| Infrastructure | REST controllers, DTOs, argument resolvers, logging, OpenAPI, JPA entities, DAO adapters, mappers, converters, BCrypt and Spring configuration |
 
 Design principles include dependency inversion, dependency injection, Facade, DAO, separation of concerns, SOLID, KISS and DRY. Hibernate dirty checking manages changes to managed entities; JPQL handles fixed queries and the JPA Criteria API builds dynamic training searches.
 
@@ -90,7 +88,13 @@ Design principles include dependency inversion, dependency injection, Facade, DA
 | Technology | Purpose |
 |---|---|
 | Java 21 | Language and runtime |
-| Spring Framework 7.1.0 | IoC, DI, ORM, JDBC and transactions |
+| Spring Framework 7.1.0 | IoC, DI, MVC, ORM, JDBC and transactions |
+| Embedded Apache Tomcat | HTTP server and servlet container |
+| Jakarta Bean Validation | Request validation |
+| Jackson | JSON serialization and deserialization |
+| MapStruct | Compile-time web DTO mapping |
+| Springdoc OpenAPI / Swagger UI | Generated API contract and interactive documentation |
+| Spring MockMvc | REST integration testing |
 | Hibernate ORM 7.4.17.Final | Object-relational mapping |
 | Jakarta Persistence 3.2 | Persistence API |
 | PostgreSQL 17 | Relational database |
@@ -105,7 +109,7 @@ Design principles include dependency inversion, dependency injection, Facade, DA
 | JUnit Jupiter / Mockito | Unit and integration tests |
 | JaCoCo | Coverage analysis |
 
-Versions reflect the recorded Hibernate run; `pom.xml` is authoritative for dependency versions.
+Versioned dependencies are based on the project configuration recorded during development; `pom.xml` is authoritative for dependency versions.
 
 ## Project structure
 
@@ -140,9 +144,20 @@ gym-system/
     │   │       │   ├── dao/jpa/
     │   │       │   ├── entity/
     │   │       │   └── mapper/
-    │   │       └── security/
+    │   │       ├── security/
+    │   │       └── web/
+    │   │           ├── advice/
+    │   │           ├── controller/
+    │   │           ├── dto/request/
+    │   │           ├── dto/response/
+    │   │           ├── exception/
+    │   │           ├── filter/
+    │   │           ├── mapper/
+    │   │           ├── security/
+    │   │           └── server/
     │   └── resources/
     │       ├── db/seed/training_types.sql
+    │       ├── swagger-ui/
     │       └── logback.xml
     └── test/
         ├── java/com/epam/training/
@@ -176,7 +191,7 @@ git clone https://github.com/Chris6264/GymSystem.git
 cd GymSystem
 ```
 
-Use the branch containing the Hibernate module (`feature/hibernate` during development, or `main` once merged).
+Use `feature/rest` during development or `main` after integration. For the final release snapshot, check out `v3.0.0` once the tag has been published.
 
 ### 2. Configure the environment
 
@@ -195,10 +210,11 @@ Development `.env`:
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=gym_system
+SERVER_PORT=8080
 DB_USER=gym_app
 DB_PASSWORD=replace_with_local_password
 HIBERNATE_DDL_AUTO=update
-HIBERNATE_SHOW_SQL=true
+HIBERNATE_SHOW_SQL=false
 HIBERNATE_FORMAT_SQL=true
 DB_INITIALIZE=true
 ```
@@ -219,6 +235,7 @@ DB_INITIALIZE=true
 
 | Setting | Purpose |
 |---|---|
+| `SERVER_PORT` | Embedded HTTP server port (default 8080) |
 | `DB_HOST`, `DB_PORT` | PostgreSQL host and published port |
 | `DB_NAME` | Target database; `gym_system_test` is required for integration tests |
 | `DB_USER`, `DB_PASSWORD` | Illustrative connection credential keys; check actual config |
@@ -248,7 +265,7 @@ docker compose ps
 docker compose logs --tail=50
 ```
 
-The Java application runs on the host and connects to PostgreSQL through the published port, normally `localhost:5432`. Docker provides the database infrastructure, not an HTTP application server.
+The Java application runs on the host and connects to PostgreSQL through the published port, normally `localhost:5432`. Docker provides the database infrastructure; the Java process hosts the HTTP server.
 
 If preparing a new local Compose file, the following is a **reference example**, not a required replacement for the repository's configuration:
 
@@ -317,7 +334,9 @@ Run `com.epam.training.Main` from the IDE with the project root as its working d
 mvn compile exec:java -Dexec.mainClass=com.epam.training.Main
 ```
 
-The current module initializes the Spring context, creates or validates the schema, initializes the catalog, and closes the context. A successful exit is expected: it is not yet a REST API or a continuously running web server.
+The application initializes Spring, Hibernate and the training type catalog, starts embedded Tomcat and waits for HTTP requests. Keep it running while using the API. Stop it with Ctrl+C or the IDE stop control; the lifecycle code closes the server and Spring context.
+
+Default URLs: `http://localhost:8080/swagger-ui/index.html` and `http://localhost:8080/v3/api-docs`. Use HTTPS or a TLS-terminating proxy outside trusted local development environments.
 
 ### 6. Stop the database
 
@@ -407,77 +426,157 @@ FROM public.training_types
 ORDER BY training_type_id;
 ```
 
-The previous module's automatic JSON demo-data loading is not required in the Hibernate module. Profiles and trainings are created through application use cases or test fixtures.
+The original in-memory JSON demo-data loader is not required. Profiles and trainings are created through REST operations, application use cases or test fixtures.
 
 ## Authentication and business rules
 
-- Profile creation is the only business operation that does not require existing credentials.
-- Usernames use `FirstName.LastName`, with numerical suffixes for collisions. The database enforces global uniqueness.
-- Initial passwords contain 10 randomly generated characters using `SecureRandom`. Only BCrypt hashes are stored; the initial password is returned in `ProfileCreationResult` for delivery to the user.
-- `AuthenticationRequest` carries username and password. `AuthenticationGuard` enforces role-specific access. Training selection additionally checks ownership and returns an empty `Optional` for unrelated or missing trainings.
-- Password changes verify the current password, reject invalid or unchanged passwords, and persist the new hash in a write transaction. BCrypt input is limited to 72 UTF-8 bytes; the application requires at least 10 characters for a new password.
-- Profile updates preserve existing IDs, password hash and active status; name changes may regenerate the username. Status changes are separate and non-idempotent.
-- Inactive profiles can authenticate under the current policy so they can reactivate themselves. Active status is not a general access restriction in this module.
-- Training creation is restricted to the authenticated trainer and validates trainee existence, training type, date and positive whole-second duration.
-- Training searches are scoped to the authenticated profile, with optional inclusive date bounds, case-insensitive partial participant names, and a training type filter for trainees.
-- Assignment updates replace the complete trainer set; an empty set clears assignments. All requested trainers must exist before changes are made. Transactions and a pessimistic lock on the trainee coordinate assignment updates.
-- Profile results redact password hashes. Credential DTOs exclude sensitive fields from their string representations.
+- Only trainer and trainee registration are public business endpoints. The other 15 operations require HTTP Basic authentication.
+- Usernames use `FirstName.LastName` with numerical suffixes on collisions and are globally unique. Usernames remain immutable when a profile is updated.
+- Initial credentials are generated using `SecureRandom`; passwords are stored as BCrypt hashes. Registration returns the initial password once in its response.
+- `AuthenticationArgumentResolver` extracts credentials and `AuthenticationGuard` enforces authentication, roles and ownership. Basic authentication is encoding, not encryption; use TLS outside local development.
+- Password changes verify the current password, reject unchanged or invalid passwords and store the new hash. New passwords require at least 10 characters and must not exceed BCrypt's 72 UTF-8 byte limit.
+- Profile updates preserve IDs, username and password hash. Active status may be updated; trainer specialization is not editable through profile update.
+- Explicit status changes return 409 when the profile already has the requested status. Inactive users may authenticate under the current policy to reactivate themselves.
+- Training creation is restricted to the authenticated trainer. The training type is derived from trainer specialization. The REST duration is expressed in whole minutes and persisted as whole seconds.
+- Training searches are scoped to the authenticated profile, with inclusive dates, case-insensitive partial participant names and an optional training type ID for trainee searches.
+- Assignment updates replace the complete trainer set. An empty list clears assignments. Missing trainers cause rejection before changes are made; a transaction and pessimistic lock coordinate replacement.
+- Profile responses omit password hashes; sensitive DTO string representations redact credentials. Registration credentials must be handled securely.
 
-## Application API
+## REST API
 
-`GymFacade` is the public Java entry point. The current module does not expose HTTP endpoints. The following examples assume an initialized Spring context and existing test/demo profiles; placeholders are not real credentials.
+Base URL: `http://localhost:8080/api`. All successful operations currently return HTTP 200; operations marked empty have no response body.
 
-```java
-GymFacade gym = context.getBean(GymFacade.class);
+| # | Method | Path | Authentication | Success response |
+|---:|---|---|---|---|
+| 1 | POST | `/trainees` | Public | Generated credentials |
+| 2 | POST | `/trainers` | Public | Generated credentials |
+| 3 | GET | `/auth/login` | Basic | Empty |
+| 4 | PUT | `/auth/password` | Basic | Empty |
+| 5 | GET | `/trainees/{username}` | Trainee owner | Profile |
+| 6 | PUT | `/trainees/{username}` | Trainee owner | Updated profile |
+| 7 | DELETE | `/trainees/{username}` | Trainee owner | Empty |
+| 8 | GET | `/trainers/{username}` | Trainer owner | Profile |
+| 9 | PUT | `/trainers/{username}` | Trainer owner | Updated profile |
+| 10 | GET | `/trainees/{username}/unassigned-trainers` | Trainee owner | Trainer array |
+| 11 | PUT | `/trainees/{username}/trainers` | Trainee owner | Trainer array |
+| 12 | GET | `/trainees/{username}/trainings` | Trainee owner | Training array |
+| 13 | GET | `/trainers/{username}/trainings` | Trainer owner | Training array |
+| 14 | POST | `/trainings` | Trainer | Empty |
+| 15 | PATCH | `/trainees/{username}/status` | Trainee owner | Empty |
+| 16 | PATCH | `/trainers/{username}/status` | Trainer owner | Empty |
+| 17 | GET | `/training-types` | Basic | Catalog array |
 
-AuthenticationRequest trainer = new AuthenticationRequest(
-        "David.Wilson", "<trainer-password>");
-AuthenticationRequest trainee = new AuthenticationRequest(
-        "John.Smith", "<trainee-password>");
+`GymFacade` remains the application entry point for use cases. Its Java-only `selectTraining` operation is not exposed as an additional HTTP endpoint.
 
-boolean authenticated = gym.authenticateTrainer(
-        trainer.username(), trainer.password());
+### Register profiles
 
-var profile = gym.selectTrainee(trainee);
+```bash
+curl -i -X POST http://localhost:8080/api/trainees \
+  -H 'Content-Type: application/json' \
+  -d '{"firstName":"Emily","lastName":"Smith","dateOfBirth":"2000-05-15","address":"Culiacan"}'
+
+curl -i -X POST http://localhost:8080/api/trainers \
+  -H 'Content-Type: application/json' \
+  -d '{"firstName":"Daniel","lastName":"Smith","specializationId":1}'
 ```
 
-### Add and search trainings
+Registration returns `username` and `password`. Use the actual generated username (a collision may add a suffix). The commands below assume the example usernames were available. Supplying only the username with `curl -u` prompts for the password rather than placing it directly in the command.
 
-```java
-var training = gym.createTraining(trainer,
-        new TrainingCreationRequest(
-                trainee.username(), "Morning Cardio", 1L,
-                LocalDate.of(2026, 12, 1), Duration.ofHours(1)));
+### Authenticate and retrieve a profile
 
-var traineeTrainings = gym.getTraineeTrainings(trainee,
-        new TraineeTrainingCriteria(
-                LocalDate.of(2026, 12, 1),
-                LocalDate.of(2026, 12, 31), "David", 1L));
-
-var trainerTrainings = gym.getTrainerTrainings(trainer,
-        new TrainerTrainingCriteria(null, null, "John"));
-
-var selected = gym.selectTraining(trainee, training.getTrainingId());
+```bash
+curl -i -u Emily.Smith http://localhost:8080/api/auth/login
+curl -i -u Emily.Smith http://localhost:8080/api/trainees/Emily.Smith
+curl -i -u Daniel.Smith http://localhost:8080/api/training-types
 ```
 
-### Trainer assignments
+### Request body reference
 
-```java
-var available = gym.getUnassignedTrainers(trainee);
+The following JSON examples are illustrative; use actual profile names and credentials. Optional trainee address and birth date may be omitted at registration. Do not use the example password in a real account.
 
-var assigned = gym.updateTraineeTrainers(trainee,
-        new TrainerAssignmentRequest(Set.of(trainer.username())));
+| Operation | JSON body |
+|---|---|
+| Change password | `{"newPassword":"<new-password>"}` |
+| Update trainee | `{"firstName":"Emily","lastName":"Johnson","dateOfBirth":"2000-05-15","address":"Mazatlan","isActive":true}` |
+| Update trainer | `{"firstName":"Daniel","lastName":"Johnson","isActive":true}` |
+| Change status | `{"isActive":false}` |
+| Replace assignments | `{"trainers":[{"username":"Daniel.Smith"}]}` |
+| Clear assignments | `{"trainers":[]}` |
+| Add training | `{"traineeUsername":"Emily.Smith","trainerUsername":"Daniel.Smith","trainingName":"Morning Cardio","trainingDate":"2026-12-15","trainingDuration":60}` |
 
-// Clear all assignments (historical trainings remain intact).
-gym.updateTraineeTrainers(trainee,
-        new TrainerAssignmentRequest(Set.of()));
+### Assign trainers and add a training
+
+```bash
+curl -i -u Emily.Smith -X PUT http://localhost:8080/api/trainees/Emily.Smith/trainers \
+  -H 'Content-Type: application/json' \
+  -d '{"trainers":[{"username":"Daniel.Smith"}]}'
+
+curl -i -u Daniel.Smith -X POST http://localhost:8080/api/trainings \
+  -H 'Content-Type: application/json' \
+  -d '{"traineeUsername":"Emily.Smith","trainerUsername":"Daniel.Smith","trainingName":"Morning Cardio","trainingDate":"2026-12-15","trainingDuration":60}'
 ```
 
-These snippets use application DTOs, `java.time.LocalDate`, `java.time.Duration` and `java.util.Set`.
+### Search trainings
+
+```bash
+curl -i -u Emily.Smith --get http://localhost:8080/api/trainees/Emily.Smith/trainings \
+  --data-urlencode 'fromDate=2026-12-01' \
+  --data-urlencode 'toDate=2026-12-31' \
+  --data-urlencode 'trainerName=Daniel' \
+  --data-urlencode 'trainingTypeId=1'
+
+curl -i -u Daniel.Smith --get http://localhost:8080/api/trainers/Daniel.Smith/trainings \
+  --data-urlencode 'traineeName=Emily'
+```
+
+All search filters are optional. Dates use ISO `YYYY-MM-DD`; training duration in responses is in minutes. Results are ordered by training date and ID descending.
+
+### Error handling
+
+| HTTP status | Meaning |
+|---|---|
+| 400 | Invalid input, malformed JSON or invalid filters |
+| 401 | Missing or invalid credentials; includes `WWW-Authenticate` |
+| 403 | Role or ownership violation |
+| 404 | Required resource not found |
+| 405 | HTTP method not supported |
+| 409 | Explicit status change conflicts with current state |
+| 500 | Unexpected server error |
+
+Errors use `application/problem+json`. A validation failure may include an `errors` map from field names to lists of messages. Example:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Validation failed",
+  "status": 400,
+  "detail": "One or more fields are invalid",
+  "instance": "/api/trainees",
+  "errors": {"firstName": ["must not be blank"]}
+}
+```
+
+The `X-Transaction-Id` response header correlates HTTP requests with application logs. Error details and exact response schemas can be inspected in the generated specification.
+
+## OpenAPI and Swagger UI
+
+- Swagger UI: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+- OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
+
+Springdoc generates the contract from controllers, DTO annotations and Spring MVC mappings. `OpenApiConfig` configures metadata and Basic authentication; `OpenApiDocumentationConfig` registers reusable error responses, the problem schema and transaction header. The UI is served using Swagger UI web assets without converting the application to Spring Boot.
+
+Use **Authorize** to enter local test credentials for protected operations. Registration does not require authorization. Avoid exposing passwords or Authorization headers in screenshots.
+
+```bash
+# Optional: jq is required for this command.
+curl -fsS http://localhost:8080/v3/api-docs | jq '[.paths[] | to_entries[] | select(.key | IN("get","post","put","patch","delete"))] | length'
+```
+
+Expected operation count: **17**. Export the live specification for delivery evidence if needed.
 
 ## Testing and code coverage
 
-The suite uses JUnit Jupiter and Mockito for isolated unit tests and real Spring/Hibernate/PostgreSQL integration tests. Test fixtures create controlled data; integration tests use `.env.test`, reset database state between scenarios and run sequentially.
+The suite uses JUnit Jupiter and Mockito for isolated unit tests, Spring MockMvc for HTTP scenarios and real Spring/Hibernate/PostgreSQL integration tests. Test fixtures create controlled data; integration tests use `.env.test`, reset database state between scenarios and run sequentially.
 
 | Test area | Representative tests |
 |---|---|
@@ -487,6 +586,10 @@ The suite uses JUnit Jupiter and Mockito for isolated unit tests and real Spring
 | Persistence | `JpaTrainerDaoIntegrationTest`, `JpaTraineeDaoIntegrationTest`, `JpaTrainingDaoIntegrationTest`, `JpaUserDaoIntegrationTest` |
 | End-to-end Java use cases | `GymFacadeIntegrationTest` |
 | Configuration and catalog | `ConfigTest` |
+| REST registration and authentication | `RestRegistrationAuthenticationIntegrationTest` |
+| REST profiles, assignments and trainings | MockMvc integration scenarios |
+| HTTP logging and API documentation | Transaction tracing, credential redaction and OpenAPI contract checks |
+| Application lifecycle | `MainTest` (mock server, no blocking await) |
 
 Coverage includes invalid credentials, role and ownership checks, username collisions, password updates, activation/deactivation, cascade deletion, dynamic search criteria, many-to-many assignments, duration conversion and catalog initialization.
 
@@ -517,31 +620,21 @@ JaCoCo HTML report: `target/site/jacoco/index.html`.
 open target/site/jacoco/index.html
 ```
 
-### Recorded results — December 6, 2026
+### Recorded results — December 15, 2026
 
-All tests passed in the reported local run. The following measurements come from the corresponding JaCoCo report. Exact test execution counts should be taken from Surefire rather than inferred from coverage.
+The following measurements are calculated from the final local JaCoCo screenshot after the application lifecycle refactor. Test counts and pass/fail totals must be verified using the corresponding Surefire reports; coverage alone does not establish that all tests passed.
 
 | Metric | Covered / Total | Coverage |
 |---|---:|---:|
-| Instructions | 3,245 / 3,356 | 96.69% |
-| Lines | 807 / 836 | **96.53%** |
-| Branches | 168 / 180 | 93.33% |
-| Methods | 227 / 246 | 92.28% |
-| Classes | 49 / 50 | 98.00% |
+| Instructions | 6,191 / 6,368 | 97.22% |
+| Lines | 1,412 / 1,463 | **96.51%** |
+| Branches | 298 / 324 | 91.98% |
+| Methods | 388 / 412 | 94.17% |
+| Classes | 106 / 107 | 99.07% |
 
-| Package | Instruction coverage | Branch coverage |
-|---|---:|---:|
-| Application services | 96% | 89% |
-| Domain services | 92% | 100% |
-| JPA DAO adapters | 98% | 97% |
-| Application security | 93% | 90% |
-| Infrastructure configuration | 97% | 50% |
-| JPA entities | 94% | 50% |
-| Facade | 100% | N/A |
-| Duration converter | 100% | 100% |
-| Infrastructure security | 100% | N/A |
+The previous Hibernate release recorded 96.53% line coverage and 93.33% branch coverage. The REST module adds a substantially larger HTTP and infrastructure surface. Coverage includes generated mapper code where reported by JaCoCo. The lifecycle tests exercise startup and cleanup without running a blocking real `Main.main()`.
 
-Package-level percentages are the rounded display values from JaCoCo. Coverage is a useful indicator of exercised code, not proof of correctness or absence of security defects.
+Coverage is an indicator of exercised code, not proof of correctness or absence of security defects.
 
 ## Logging
 
@@ -553,6 +646,8 @@ SLF4J and Logback provide parameterized logging, configured in `src/main/resourc
 | INFO | Application lifecycle and infrastructure initialization |
 | WARN | Rejected access and relevant abnormal conditions |
 | ERROR | Startup, configuration and persistence failures |
+
+HTTP requests passing through `RequestLoggingFilter` receive a UUID transaction ID stored in SLF4J MDC and returned as `X-Transaction-Id`. Request method, sanitized path, selected query parameter names, response status and elapsed time are recorded. `HttpBodyLoggingAdvice` logs safe summaries rather than raw request or response bodies. MDC is cleared after request processing; non-HTTP operations may show `txId=N/A`.
 
 Passwords, hashes and initial credentials must not be written to logs. Avoid enabling SQL parameter binding traces in environments containing real user data. SQL statement logging can be useful locally but should be disabled or reduced in deployed environments.
 
@@ -567,5 +662,9 @@ Passwords, hashes and initial credentials must not be written to logs. Avoid ena
 | Training type not found | Confirm catalog flag, SQL resource path and catalog rows. |
 | Tests refuse to start | Verify `.env.test`, `DB_NAME=gym_system_test`, `HIBERNATE_DDL_AUTO=create-drop` and environment overrides. |
 | No JaCoCo report | Run `mvn clean verify` and check JaCoCo configuration in `pom.xml`. |
-| Application exits with code 0 | Expected for the current non-web module; the Spring context closes after startup. |
+| HTTP connection refused | Start `Main`, confirm `SERVER_PORT` and check Tomcat startup logs. |
+| Swagger UI or specification unavailable | Confirm the running build and check `/v3/api-docs` and web resource mappings. |
+| Duplicate SQL messages | Set `HIBERNATE_SHOW_SQL=false` when using the `org.hibernate.SQL` logger. |
+| Tests never terminate | Do not invoke the blocking real `Main.main()` directly in a unit test. |
+
 
