@@ -12,22 +12,13 @@ import org.springframework.context.annotation.Configuration;
 public class DataSourceConfig {
 
     @Bean
-    public Dotenv dotenv(){
-        return Dotenv.configure()
-                .ignoreIfMissing()
-                .load();
-    }
+    public Dotenv dotenv(){ return Dotenv.configure().ignoreIfMissing().load(); }
 
     @Bean(destroyMethod = "close")
     public HikariDataSource dataSource(Dotenv dotenv){
         log.info("Configuration PostgreSQL DataSource");
 
-        String jdbcUrl = String.format(
-                "jdbc:postgresql://%s:%s/%s",
-                dotenv.get("DB_HOST", "localhost"),
-                dotenv.get("DB_PORT", "5432"),
-                requireVariable(dotenv, "DB_NAME")
-        );
+        String jdbcUrl = String.format("jdbc:postgresql://%s:%s/%s", dotenv.get("DB_HOST", "localhost"), dotenv.get("DB_PORT", "5432"), requireVariable(dotenv, "DB_NAME"));
 
         HikariConfig config = new HikariConfig();
 
@@ -44,7 +35,6 @@ public class DataSourceConfig {
         config.setMaxLifetime(Long.parseLong(dotenv.get("DB_MAX_LIFETIME", "1800000")));
 
         HikariDataSource dataSource = new HikariDataSource(config);
-
 
         log.info("DataSource initialized successfully. Pool: {}", config.getPoolName());
 

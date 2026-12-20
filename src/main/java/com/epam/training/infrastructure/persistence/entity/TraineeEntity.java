@@ -46,10 +46,7 @@ public class TraineeEntity {
     private String address;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "trainee_trainers",
-            joinColumns = @JoinColumn(name = "trainee_id"),
-            inverseJoinColumns = @JoinColumn(name = "trainer_id")
-    )
+    @JoinTable(name = "trainee_trainers", joinColumns = @JoinColumn(name = "trainee_id"), inverseJoinColumns = @JoinColumn(name = "trainer_id"))
     @ToString.Exclude
     @Setter(AccessLevel.NONE)
     private Set<TrainerEntity> trainers = new HashSet<>();

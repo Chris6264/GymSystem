@@ -12,23 +12,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class UserStatusService {
-
     private final UserDao userDao;
 
     public UserStatusService(UserDao userDao) { this.userDao = userDao; }
 
     public void changeStatus(String username, boolean active) {
-        UserCredentials user = userDao.selectByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        UserCredentials user = userDao.selectByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         boolean updated = userDao.updateActiveStatus(user.userId(), active);
 
-        if (!updated) {
-            throw new ConflictException(active
-                            ? "Profile is already active or unavailable"
-                            : "Profile is already inactive or unavailable"
-            );
-        }
+        if (!updated) throw new ConflictException(active ? "Profile is already active or unavailable" : "Profile is already inactive or unavailable");
 
         log.debug("User status change processed. User ID: {}, active: {}", user.userId(), active);
     }

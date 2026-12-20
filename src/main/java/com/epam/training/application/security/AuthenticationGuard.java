@@ -7,10 +7,8 @@ import com.epam.training.application.exception.AuthorizationException;
 import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.domain.model.UserRole;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class AuthenticationGuard {
@@ -23,11 +21,11 @@ public class AuthenticationGuard {
     }
 
     public AuthenticatedUser requireTrainer(AuthenticationRequest request) {
-        return requireRole(request, UserRole.TRAINER);
+        return requireRole(requireUser(request), UserRole.TRAINER);
     }
 
     public AuthenticatedUser requireTrainee(AuthenticationRequest request) {
-        return requireRole(request, UserRole.TRAINEE);
+        return requireRole(requireUser(request), UserRole.TRAINEE);
     }
 
     public AuthenticatedUser requireTrainer(AuthenticationRequest request, String username) {
@@ -38,8 +36,23 @@ public class AuthenticationGuard {
         return requireOwnership(requireTrainee(request), username);
     }
 
-    private AuthenticatedUser requireRole(AuthenticationRequest request, UserRole requiredRole) {
-        AuthenticatedUser user = requireUser(request);
+    public AuthenticatedUser requireTrainerForReactivation(AuthenticationRequest request, String username) {
+        return requireReactivation(request, username, UserRole.TRAINER);
+    }
+
+    public AuthenticatedUser requireTraineeForReactivation(AuthenticationRequest request, String username) {
+        return requireReactivation(request, username, UserRole.TRAINEE);
+    }
+
+    private AuthenticatedUser requireReactivation(AuthenticationRequest request, String username, UserRole requiredRole) {
+        if (request == null) throw new AuthenticationException("Authentication required");
+
+        AuthenticatedUser user = authenticationUseCase.authenticateForReactivation(request.username(), request.password());
+
+        return requireOwnership(requireRole(user, requiredRole), username);
+    }
+
+    private AuthenticatedUser requireRole(AuthenticatedUser user, UserRole requiredRole) {
         if (user.role() != requiredRole) throw new AuthorizationException(requiredRole + " permissions required");
         return user;
     }

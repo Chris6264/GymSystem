@@ -18,8 +18,6 @@ public class DurationConverter implements AttributeConverter<Duration, Long> {
 
     @Override
     public Duration convertToEntityAttribute(Long seconds) {
-        return seconds == null
-                ? null
-                : Duration.ofSeconds(seconds);
+        return seconds == null ? null : Duration.ofSeconds(seconds);
     }
 }

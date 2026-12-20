@@ -65,28 +65,17 @@ public class TrainingService implements TrainingUseCase {
 
         if (!user.username().equals(creationRequest.trainerUsername())) throw new AuthorizationException("Cannot create training for another trainer");
 
-        Trainer trainer = trainerDao.selectByUsername(creationRequest.trainerUsername())
-                .orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
+        Trainer trainer = trainerDao.selectByUsername(creationRequest.trainerUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
 
-        Trainee trainee = traineeDao.selectByUsername(creationRequest.traineeUsername())
-                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
+        Trainee trainee = traineeDao.selectByUsername(creationRequest.traineeUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
-        Training training = new Training(
-                null,
-                trainee.getTraineeId(),
-                trainer.getTrainerId(),
-                creationRequest.trainingName(),
-                trainer.getSpecialization(),
-                creationRequest.trainingDate(),
-                creationRequest.trainingDuration()
-        );
+        Training training = new Training(null, trainee.getTraineeId(), trainer.getTrainerId(), creationRequest.trainingName(), trainer.getSpecialization(), creationRequest.trainingDate(), creationRequest.trainingDuration());
 
         TrainingValidationService.validateForCreation(training);
 
         Training result = trainingDao.create(training);
 
-        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}",
-                result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
+        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}", result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
 
         return result;
     }
@@ -100,8 +89,7 @@ public class TrainingService implements TrainingUseCase {
 
         IdValidationService.validateId(trainingId, "Training ID");
 
-        Optional<Training> result = trainingDao.select(trainingId)
-                .filter(training -> belongsToUser(training, user.username()));
+        Optional<Training> result = trainingDao.select(trainingId).filter(training -> belongsToUser(training, user.username()));
 
         log.debug("Training selection completed. Training ID: {}, found: {}", trainingId, result.isPresent());
 
@@ -145,14 +133,10 @@ public class TrainingService implements TrainingUseCase {
     }
 
     private boolean belongsToUser(Training training, String username) {
-        boolean belongsToTrainer = trainerDao.selectByUsername(username)
-                .map(trainer -> Objects.equals(trainer.getTrainerId(), training.getTrainerId()))
-                .orElse(false);
+        boolean belongsToTrainer = trainerDao.selectByUsername(username).map(trainer -> Objects.equals(trainer.getTrainerId(), training.getTrainerId())).orElse(false);
 
         if (belongsToTrainer) return true;
 
-        return traineeDao.selectByUsername(username)
-                .map(trainee -> Objects.equals(trainee.getTraineeId(), training.getTraineeId()))
-                .orElse(false);
+        return traineeDao.selectByUsername(username).map(trainee -> Objects.equals(trainee.getTraineeId(), training.getTraineeId())).orElse(false);
     }
 }

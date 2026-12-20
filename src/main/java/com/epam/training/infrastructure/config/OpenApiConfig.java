@@ -12,24 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
 @Configuration
-@Import({
-        SpringDocConfiguration.class,
-        SpringDocConfigProperties.class,
-        SpringDocSpecPropertiesConfiguration.class,
-        SpringDocWebMvcConfiguration.class,
-        OpenApiDocumentationConfig.class
-})
-@OpenAPIDefinition(
-        info = @Info(
-                title = "Gym System API",
-                version = "3.0.0",
-                description = "REST API for managing trainees, trainers, training sessions and training types."
-        )
-)
-@SecurityScheme(
-        name = "basicAuth",
-        type = SecuritySchemeType.HTTP,
-        scheme = "basic",
-        description = "Authentication using a registered username and password."
-)
+@Import({SpringDocConfiguration.class, SpringDocConfigProperties.class, SpringDocSpecPropertiesConfiguration.class, SpringDocWebMvcConfiguration.class, OpenApiDocumentationConfig.class})
+@OpenAPIDefinition(info = @Info(title = "Gym System API", version = "3.0.0", description = "REST API for managing trainees, trainers, training sessions and training types."))
+@SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic", description = "Authentication using a registered username and password.")
 public class OpenApiConfig {}

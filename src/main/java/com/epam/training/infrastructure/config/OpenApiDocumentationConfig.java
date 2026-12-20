@@ -16,7 +16,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiDocumentationConfig {
-
     private static final String TRANSACTION_HEADER = "X-Transaction-Id";
     private static final String PROBLEM_SCHEMA = "#/components/schemas/ApiProblem";
     private static final String TRANSACTION_REF = "#/components/headers/TransactionId";
@@ -89,9 +88,7 @@ public class OpenApiDocumentationConfig {
     }
 
     private ApiResponse problemResponse(String description) {
-        ApiResponse response = new ApiResponse().description(description)
-                .content(new Content().addMediaType("application/problem+json",
-                        new MediaType().schema(new Schema<>().$ref(PROBLEM_SCHEMA))));
+        ApiResponse response = new ApiResponse().description(description).content(new Content().addMediaType("application/problem+json", new MediaType().schema(new Schema<>().$ref(PROBLEM_SCHEMA))));
 
         addTransactionHeader(response);
         return response;

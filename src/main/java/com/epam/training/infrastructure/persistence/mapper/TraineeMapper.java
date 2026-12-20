@@ -5,11 +5,7 @@ import com.epam.training.infrastructure.persistence.entity.TraineeEntity;
 
 public class TraineeMapper {
     public static TraineeEntity toEntity(Trainee domain) {
-        return new TraineeEntity(
-                UserMapper.toEntity(domain),
-                domain.getDateOfBirth(),
-                domain.getAddress()
-        );
+        return new TraineeEntity(UserMapper.toEntity(domain), domain.getDateOfBirth(), domain.getAddress());
     }
 
     public static Trainee toDomain(TraineeEntity entity) {

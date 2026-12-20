@@ -43,11 +43,12 @@ public class AuthenticationService implements AuthenticationUseCase {
     public AuthenticatedUser authenticate(String username, String password) {
         UserCredentials user = verifyCredentials(username, password);
 
-        UserRole role = resolveRole(user.userName());
+        if (!user.active()) {
+            log.warn("Authentication rejected. Inactive user ID: {}", user.userId());
+            throw new AuthenticationException("Invalid credentials");
+        }
 
-        log.debug("User authentication completed. User ID: {}, role: {}", user.userId(), role);
-
-        return new AuthenticatedUser(user.userId(), user.userName(), role, user.active());
+        return toAuthenticatedUser(user);
     }
 
     @Override
@@ -80,6 +81,22 @@ public class AuthenticationService implements AuthenticationUseCase {
         changePasswordWithRole(username, currentPassword, newPassword, UserRole.TRAINEE);
     }
 
+    @Override
+    public AuthenticatedUser authenticateForReactivation(String username, String password) {
+        UserCredentials user = verifyCredentials(username,password);
+
+        return toAuthenticatedUser(user);
+    }
+
+    private AuthenticatedUser toAuthenticatedUser(UserCredentials user){
+        UserRole role = resolveRole(user.userName());
+
+        log.debug("User credentials verified. User ID: {}, role: {}", user.userId(), role);
+
+        return new AuthenticatedUser(user.userId(),user.userName(),role,user.active());
+    }
+
+
     private UserCredentials verifyCredentials(String username, String password) {
         if (!isValidInput(username, password)) throw new AuthenticationException("Invalid credentials");
 
@@ -99,16 +116,9 @@ public class AuthenticationService implements AuthenticationUseCase {
         throw new IllegalStateException("User must have exactly one role");
     }
 
-    private boolean authenticateWithRole(
-            String username,
-            String password,
-            UserRole requiredRole) {
-
+    private boolean authenticateWithRole(String username, String password, UserRole requiredRole) {
         try {
-            AuthenticatedUser user = authenticate(
-                    username,
-                    password
-            );
+            AuthenticatedUser user = authenticate(username, password);
 
             return user.role() == requiredRole;
 
@@ -117,61 +127,25 @@ public class AuthenticationService implements AuthenticationUseCase {
         }
     }
 
-    private void changePasswordWithRole(
-            String username,
-            String currentPassword,
-            String newPassword,
-            UserRole requiredRole) {
+    private void changePasswordWithRole(String username, String currentPassword, String newPassword, UserRole requiredRole) {
+        AuthenticatedUser user = authenticate(username, currentPassword);
 
-        AuthenticatedUser user = authenticate(
-                username,
-                currentPassword
-        );
+        if (user.role() != requiredRole) throw new AuthorizationException(requiredRole + " permissions required");
 
-        if (user.role() != requiredRole) {
-            throw new AuthorizationException(
-                    requiredRole + " permissions required"
-            );
-        }
-
-        updatePassword(
-                user.userId(),
-                currentPassword,
-                newPassword
-        );
+        updatePassword(user.userId(), currentPassword, newPassword);
     }
 
-    private void updatePassword(
-            Long userId,
-            String currentPassword,
-            String newPassword) {
+    private void updatePassword(Long userId, String currentPassword, String newPassword) {
+        PasswordValidationService.validatePasswordChange(currentPassword, newPassword);
 
-        PasswordValidationService.validatePasswordChange(
-                currentPassword,
-                newPassword
-        );
-
-        String encodedPassword =
-                passwordEncoder.encode(newPassword);
+        String encodedPassword = passwordEncoder.encode(newPassword);
 
         userDao.updatePassword(userId, encodedPassword);
 
-        log.debug(
-                "Password change processed. User ID: {}",
-                userId
-        );
+        log.debug("Password change processed. User ID: {}", userId);
     }
 
-    private boolean isValidInput(
-            String username,
-            String password) {
-
-        return username != null
-                && !username.isBlank()
-                && password != null
-                && !password.isBlank()
-                && password.getBytes(
-                StandardCharsets.UTF_8
-        ).length <= 72;
+    private boolean isValidInput(String username, String password) {
+        return username != null && !username.isBlank() && password != null && !password.isBlank() && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 }

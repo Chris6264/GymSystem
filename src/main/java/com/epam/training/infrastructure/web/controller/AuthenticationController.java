@@ -30,7 +30,7 @@ public class AuthenticationController {
 
     private final GymFacade gymFacade;
 
-    @Operation(summary = "Authenticate user", description = "Validates the credentials of a registered trainer or trainee.")
+    @Operation(summary = "Authenticate user", description = "Validates the credentials of an active registered trainer or trainee.")
     @ApiResponse(responseCode = "200", description = "Authentication successful", content = @Content)
     @GetMapping("/login")
     public ResponseEntity<Void> login(@Parameter(hidden = true) AuthenticationRequest request) {
@@ -38,7 +38,7 @@ public class AuthenticationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
     }
 
-    @Operation(summary = "Change password", description = "Changes the password of an authenticated user.")
+    @Operation(summary = "Change password", description = "Changes the password of an authenticated active user.")
     @ApiResponse(responseCode = "200", description = "Password changed successfully", content = @Content)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @PutMapping("/password")
