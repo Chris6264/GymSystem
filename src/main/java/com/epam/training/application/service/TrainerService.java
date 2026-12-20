@@ -124,7 +124,8 @@ public class TrainerService implements TrainerUseCase {
     }
 
     private void changeStatus(AuthenticationRequest request, String username, boolean active) {
-        authenticationGuard.requireTrainer(request, username);
+        if(active) authenticationGuard.requireTrainerForReactivation(request,username);
+        else authenticationGuard.requireTrainer(request, username);
 
         userStatusService.changeStatus(username, active);
     }

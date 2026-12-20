@@ -265,7 +265,7 @@ class TrainerServiceTest {
     void activationDelegatesToStatusService() {
         service.activate(request, username);
 
-        verify(authenticationGuard).requireTrainer(request, username);
+        verify(authenticationGuard).requireTrainerForReactivation(request, username);
         verify(userStatusService).changeStatus(username, true);
     }
 

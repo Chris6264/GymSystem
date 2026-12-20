@@ -16,7 +16,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
-
 import java.time.Duration;
 import java.time.LocalDate;
 
@@ -59,14 +58,7 @@ public class TrainingEntity {
     @Column(name = "training_duration", nullable = false)
     private Duration trainingDuration;
 
-    public TrainingEntity(
-            TraineeEntity trainee,
-            TrainerEntity trainer,
-            String trainingName,
-            TrainingTypeEntity trainingType,
-            LocalDate trainingDate,
-            Duration trainingDuration) {
-
+    public TrainingEntity(TraineeEntity trainee, TrainerEntity trainer, String trainingName, TrainingTypeEntity trainingType, LocalDate trainingDate, Duration trainingDuration) {
         this.trainee = trainee;
         this.trainer = trainer;
         this.trainingName = trainingName;

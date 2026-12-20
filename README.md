@@ -9,7 +9,8 @@
 ![Release](https://img.shields.io/badge/Release-v3.0.0-blue)
 ![API](https://img.shields.io/badge/REST-17%20endpoints-blue)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D)
-![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.51%25-brightgreen)
+![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.54%25-brightgreen)
+![Branch Coverage](https://img.shields.io/badge/Branch%20Coverage-92.17%25-brightgreen)
 
 A Gym CRM REST API developed as part of the **EPAM Java Specialization Program — REST module**. It manages trainer and trainee profiles, training sessions and trainer assignments using Spring MVC, embedded Apache Tomcat, PostgreSQL and Hibernate ORM.
 
@@ -33,7 +34,8 @@ Version 3.0.0 extends the Spring Core and Hibernate modules with 17 HTTP operati
 ## Features
 
 - Public trainer and trainee registration with generated unique credentials.
-- HTTP Basic authentication and password changes with BCrypt hashing.
+- HTTP Basic authentication with active profile validation and password changes with BCrypt hashing.
+- Secure self-reactivation with credential, role and ownership validation.
 - Profile retrieval, updates, activation and deactivation; trainee hard deletion with cascading cleanup.
 - Trainer assignment replacement and discovery of active unassigned trainers.
 - Training creation and owner-scoped searches with optional filters.
@@ -434,9 +436,13 @@ The original in-memory JSON demo-data loader is not required. Profiles and train
 - Usernames use `FirstName.LastName` with numerical suffixes on collisions and are globally unique. Usernames remain immutable when a profile is updated.
 - Initial credentials are generated using `SecureRandom`; passwords are stored as BCrypt hashes. Registration returns the initial password once in its response.
 - `AuthenticationArgumentResolver` extracts credentials and `AuthenticationGuard` enforces authentication, roles and ownership. Basic authentication is encoding, not encryption; use TLS outside local development.
-- Password changes verify the current password, reject unchanged or invalid passwords and store the new hash. New passwords require at least 10 characters and must not exceed BCrypt's 72 UTF-8 byte limit.
+- Regular authentication requires valid credentials and an active profile. Inactive users receive HTTP 401 when attempting to authenticate or access regular protected operations.
+- Password changes require an active profile, verify the current password, reject unchanged or invalid passwords and store the new hash. New passwords require at least 10 characters and must not exceed BCrypt's 72 UTF-8 byte limit.
 - Profile updates preserve IDs, username and password hash. Active status may be updated; trainer specialization is not editable through profile update.
-- Explicit status changes return 409 when the profile already has the requested status. Inactive users may authenticate under the current policy to reactivate themselves.
+- Inactive users cannot reactivate their profiles through regular profile updates.
+- Self-reactivation is available through the dedicated status endpoint and requires valid credentials, the appropriate role and profile ownership.
+- Reactivation uses a dedicated authentication flow that verifies credentials without requiring an active profile. This flow is restricted to profile reactivation.
+- Repeated activation of an already active profile returns HTTP 409. Repeated deactivation of an inactive profile returns HTTP 401.
 - Training creation is restricted to the authenticated trainer. The training type is derived from trainer specialization. The REST duration is expressed in whole minutes and persisted as whole seconds.
 - Training searches are scoped to the authenticated profile, with inclusive dates, case-insensitive partial participant names and an optional training type ID for trainee searches.
 - Assignment updates replace the complete trainer set. An empty list clears assignments. Missing trainers cause rejection before changes are made; a transaction and pessimistic lock coordinate replacement.
@@ -536,11 +542,11 @@ All search filters are optional. Dates use ISO `YYYY-MM-DD`; training duration i
 | HTTP status | Meaning |
 |---|---|
 | 400 | Invalid input, malformed JSON or invalid filters |
-| 401 | Missing or invalid credentials; includes `WWW-Authenticate` |
+| 401 | Missing or invalid credentials, or inactive profile during regular authentication; includes `WWW-Authenticate` |
 | 403 | Role or ownership violation |
 | 404 | Required resource not found |
 | 405 | HTTP method not supported |
-| 409 | Explicit status change conflicts with current state |
+| 409 | Requested status conflicts with the current state after successful authentication |
 | 500 | Unexpected server error |
 
 Errors use `application/problem+json`. A validation failure may include an `errors` map from field names to lists of messages. Example:
@@ -591,7 +597,9 @@ The suite uses JUnit Jupiter and Mockito for isolated unit tests, Spring MockMvc
 | HTTP logging and API documentation | Transaction tracing, credential redaction and OpenAPI contract checks |
 | Application lifecycle | `MainTest` (mock server, no blocking await) |
 
-Coverage includes invalid credentials, role and ownership checks, username collisions, password updates, activation/deactivation, cascade deletion, dynamic search criteria, many-to-many assignments, duration conversion and catalog initialization.
+Coverage includes invalid credentials, inactive profile authentication restrictions, secure self-reactivation, role and ownership checks, username collisions, password updates, activation/deactivation, cascade deletion, dynamic search criteria, many-to-many assignments, duration conversion and catalog initialization.
+
+Additional regression tests verify that inactive users cannot access protected resources, change passwords or reactivate their profiles through regular profile updates. Self-reactivation is tested for valid credentials, invalid credentials, incorrect roles and ownership violations.
 
 A regression discovered during integration testing was the missing write-transaction annotation on `changeTraineePassword`. The fix ensures password changes are committed rather than silently remaining in a read-only persistence context.
 
@@ -620,21 +628,30 @@ JaCoCo HTML report: `target/site/jacoco/index.html`.
 open target/site/jacoco/index.html
 ```
 
-### Recorded results — December 15, 2026
+### Recorded results — December 20, 2026
 
-The following measurements are calculated from the final local JaCoCo screenshot after the application lifecycle refactor. Test counts and pass/fail totals must be verified using the corresponding Surefire reports; coverage alone does not establish that all tests passed.
+The following measurements were calculated from the local JaCoCo report after implementing active profile authentication validation and secure self-reactivation in response to mentor feedback.
 
 | Metric | Covered / Total | Coverage |
 |---|---:|---:|
-| Instructions | 6,191 / 6,368 | 97.22% |
-| Lines | 1,412 / 1,463 | **96.51%** |
-| Branches | 298 / 324 | 91.98% |
-| Methods | 388 / 412 | 94.17% |
+| Instructions | 6,266 / 6,443 | 97.25% |
+| Lines | 1,423 / 1,474 | **96.54%** |
+| Branches | 306 / 332 | 92.17% |
+| Methods | 392 / 416 | 94.23% |
 | Classes | 106 / 107 | 99.07% |
 
-The previous Hibernate release recorded 96.53% line coverage and 93.33% branch coverage. The REST module adds a substantially larger HTTP and infrastructure surface. Coverage includes generated mapper code where reported by JaCoCo. The lifecycle tests exercise startup and cleanup without running a blocking real `Main.main()`.
+### Coverage evolution
 
-Coverage is an indicator of exercised code, not proof of correctness or absence of security defects.
+| Metric | Hibernate release | REST v3.0.0 (December 15, 2026) | Authentication fix (December 20, 2026) |
+|---|---:|---:|---:|
+| Line coverage | 96.53% | 96.51% | 96.54% |
+| Branch coverage | 93.33% | 91.98% | 92.17% |
+
+The authentication fix introduces additional unit and integration tests for inactive profiles, password change restrictions, secure self-reactivation and authorization checks.
+
+The REST module adds a substantially larger HTTP and infrastructure surface. Coverage includes generated mapper code where reported by JaCoCo. The lifecycle tests exercise startup and cleanup without running a blocking real `Main.main()`.
+
+Test counts and pass/fail totals must be verified using the corresponding Surefire reports. Coverage is an indicator of exercised code, not proof of correctness or absence of security defects.
 
 ## Logging
 

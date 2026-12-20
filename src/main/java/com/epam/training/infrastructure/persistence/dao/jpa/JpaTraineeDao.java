@@ -15,9 +15,13 @@ import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.Comparator;
+import java.util.HashSet;
 
 @Slf4j
 @Repository("jpaTraineeDao")
@@ -29,7 +33,6 @@ public class JpaTraineeDao implements TraineeDao {
 
     @Override
     public Trainee create(Trainee trainee) {
-
         TraineeEntity entity = TraineeMapper.toEntity(trainee);
 
         entityManager.persist(entity);
@@ -39,7 +42,6 @@ public class JpaTraineeDao implements TraineeDao {
 
     @Override
     public Trainee update(Trainee trainee) {
-
         TraineeEntity entity = findRequired(trainee.getTraineeId());
 
         TraineeMapper.updateEntity(trainee,entity);
@@ -49,7 +51,6 @@ public class JpaTraineeDao implements TraineeDao {
 
     @Override
     public void delete(Long id) {
-
         TraineeEntity entity = findRequired(id);
 
         entityManager.remove(entity);

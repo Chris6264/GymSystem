@@ -20,7 +20,6 @@ import java.util.Properties;
 @EnableTransactionManagement
 @Import({DataSourceConfig.class, DatabaseInitializerConfig.class})
 public class JpaConfig {
-
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource, Dotenv dotenv) {
         log.info("Configuring JPA EntityManagerFactory");
@@ -29,10 +28,7 @@ public class JpaConfig {
         LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
 
         factory.setDataSource(dataSource);
-        factory.setPackagesToScan(
-                "com.epam.training.infrastructure.persistence.entity",
-                "com.epam.training.infrastructure.persistence.converter"
-        );
+        factory.setPackagesToScan("com.epam.training.infrastructure.persistence.entity", "com.epam.training.infrastructure.persistence.converter");
         factory.setPersistenceUnitName("gymSystemPersistenceUnit");
         factory.setJpaVendorAdapter(vendorAdapter);
         factory.setJpaProperties(hibernateProperties(dotenv));

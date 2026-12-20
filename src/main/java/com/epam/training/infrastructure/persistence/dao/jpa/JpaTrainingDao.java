@@ -23,7 +23,6 @@ import jakarta.persistence.criteria.Expression;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +33,6 @@ import java.util.Optional;
 @Repository("jpaTrainingDao")
 @Transactional
 public class JpaTrainingDao implements TrainingDao {
-
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -47,12 +45,7 @@ public class JpaTrainingDao implements TrainingDao {
 
         TrainingTypeEntity trainingType = findRequired(TrainingTypeEntity.class, training.getTrainingType().getTrainingTypeId());
 
-        TrainingEntity entity = TrainingMapper.toEntity(
-                training,
-                trainee,
-                trainer,
-                trainingType
-        );
+        TrainingEntity entity = TrainingMapper.toEntity(training, trainee, trainer, trainingType);
 
         entityManager.persist(entity);
 
@@ -91,25 +84,14 @@ public class JpaTrainingDao implements TrainingDao {
 
         addDatePredicates(cb, root, predicates, criteria.fromDate(), criteria.toDate());
 
-        if (criteria.trainerName() != null) {
-            predicates.add(buildNamePredicate(cb, trainerUser, criteria.trainerName()));
-        }
+        if (criteria.trainerName() != null) predicates.add(buildNamePredicate(cb, trainerUser, criteria.trainerName()));
 
-        if (criteria.trainingTypeId() != null) {
-            predicates.add(cb.equal(trainingType.get("trainingTypeId"), criteria.trainingTypeId()));
-        }
+
+        if (criteria.trainingTypeId() != null) predicates.add(cb.equal(trainingType.get("trainingTypeId"), criteria.trainingTypeId()));
 
         log.debug("Searching trainee trainings");
 
-        return executeTrainingQuery(
-                cb,
-                query,
-                root,
-                predicates,
-                trainerUser,
-                traineeUser,
-                trainingType
-        );
+        return executeTrainingQuery(cb, query, root, predicates, trainerUser, traineeUser, trainingType);
     }
 
     @Override
@@ -143,19 +125,10 @@ public class JpaTrainingDao implements TrainingDao {
 
         log.debug("Searching trainer trainings");
 
-        return executeTrainingQuery(
-                cb,
-                query,
-                root,
-                predicates,
-                trainerUser,
-                traineeUser,
-                trainingType
-        );
+        return executeTrainingQuery(cb, query, root, predicates, trainerUser, traineeUser, trainingType);
     }
 
     private <T> T findRequired(Class<T> entityClass, Long id) {
-
         T entity = entityManager.find(entityClass, id);
 
         if (entity == null) {
@@ -167,14 +140,9 @@ public class JpaTrainingDao implements TrainingDao {
     }
 
     private void addDatePredicates(CriteriaBuilder cb, Root<TrainingEntity> root, List<Predicate> predicates, LocalDate fromDate, LocalDate toDate) {
+        if (fromDate != null) predicates.add(cb.greaterThanOrEqualTo(root.get("trainingDate"), fromDate));
 
-        if (fromDate != null) {
-            predicates.add(cb.greaterThanOrEqualTo(root.get("trainingDate"), fromDate));
-        }
-
-        if (toDate != null) {
-            predicates.add(cb.lessThanOrEqualTo(root.get("trainingDate"), toDate));
-        }
+        if (toDate != null) predicates.add(cb.lessThanOrEqualTo(root.get("trainingDate"), toDate));
     }
 
     private Expression<String> buildFullName(CriteriaBuilder cb, Join<?, UserEntity> user) {
@@ -184,26 +152,13 @@ public class JpaTrainingDao implements TrainingDao {
     private Predicate buildNamePredicate(CriteriaBuilder cb, Join<?, UserEntity> user, String name) {
         Expression<String> fullName = buildFullName(cb, user);
 
-        String pattern = "%" + name
-                .strip()
-                .toLowerCase(Locale.ROOT)
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
-                + "%";
+        String pattern = "%" + name.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 
         return cb.like(cb.lower(fullName), pattern, '\\');
     }
 
-    private List<TrainingSummary> executeTrainingQuery(CriteriaBuilder cb,
-            CriteriaQuery<TrainingSummary> query,
-            Root<TrainingEntity> root,
-            List<Predicate> predicates,
-            Join<TrainerEntity, UserEntity> trainerUser,
-            Join<TraineeEntity, UserEntity> traineeUser,
-            Join<TrainingEntity, TrainingTypeEntity> trainingType) {
-
-        query.select(cb.construct(TrainingSummary.class, root.get("trainingName"), root.get("trainingDate"),                 trainingType.get("trainingTypeName"),
+    private List<TrainingSummary> executeTrainingQuery(CriteriaBuilder cb, CriteriaQuery<TrainingSummary> query, Root<TrainingEntity> root, List<Predicate> predicates, Join<TrainerEntity, UserEntity> trainerUser, Join<TraineeEntity, UserEntity> traineeUser, Join<TrainingEntity, TrainingTypeEntity> trainingType) {
+        query.select(cb.construct(TrainingSummary.class, root.get("trainingName"), root.get("trainingDate"),trainingType.get("trainingTypeName"),
                         root.get("trainingDuration"),
                         buildFullName(cb, trainerUser),
                         buildFullName(cb, traineeUser)

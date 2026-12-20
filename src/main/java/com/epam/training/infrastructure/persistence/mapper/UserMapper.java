@@ -5,13 +5,7 @@ import com.epam.training.infrastructure.persistence.entity.UserEntity;
 
 public class UserMapper {
     public static UserEntity toEntity(User domain) {
-        return new UserEntity(
-                domain.getFirstName(),
-                domain.getLastName(),
-                domain.getUserName(),
-                domain.getPassword(),
-                domain.isActive()
-        );
+        return new UserEntity(domain.getFirstName(), domain.getLastName(), domain.getUserName(), domain.getPassword(), domain.isActive());
     }
 
     public static void updateEntity(User domain, UserEntity entity) {

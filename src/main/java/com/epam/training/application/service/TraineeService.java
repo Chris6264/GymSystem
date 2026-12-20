@@ -80,20 +80,9 @@ public class TraineeService implements TraineeUseCase {
         if (profile == null) throw new ValidationException("Trainee profile update cannot be null");
         if (profile.active() == null) throw new ValidationException("Active status cannot be null");
 
-        Trainee existing = traineeDao.selectByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
+        Trainee existing = traineeDao.selectByUsername(username).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
-        Trainee updated = new Trainee(
-                existing.getUserId(),
-                profile.firstName(),
-                profile.lastName(),
-                existing.getUserName(),
-                existing.getPassword(),
-                profile.active(),
-                existing.getTraineeId(),
-                profile.dateOfBirth(),
-                profile.address()
-        );
+        Trainee updated = new Trainee(existing.getUserId(), profile.firstName(), profile.lastName(), existing.getUserName(), existing.getPassword(), profile.active(), existing.getTraineeId(), profile.dateOfBirth(), profile.address());
 
         TraineeValidationService.validateForUpdate(updated);
 
@@ -128,8 +117,7 @@ public class TraineeService implements TraineeUseCase {
 
         authenticationGuard.requireTrainee(request, username);
 
-        Trainee trainee = traineeDao.selectByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
+        Trainee trainee = traineeDao.selectByUsername(username).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
         traineeDao.delete(trainee.getTraineeId());
 
@@ -171,7 +159,8 @@ public class TraineeService implements TraineeUseCase {
     }
 
     private void changeStatus(AuthenticationRequest request, String username, boolean active) {
-        authenticationGuard.requireTrainee(request, username);
+        if (active) authenticationGuard.requireTraineeForReactivation(request,username);
+        else authenticationGuard.requireTrainee(request, username);
 
         userStatusService.changeStatus(username, active);
     }
@@ -183,14 +172,6 @@ public class TraineeService implements TraineeUseCase {
     }
 
     private TraineeProfile toProfile(Trainee trainee) {
-        return new TraineeProfile(
-                trainee.getUserName(),
-                trainee.getFirstName(),
-                trainee.getLastName(),
-                trainee.getDateOfBirth(),
-                trainee.getAddress(),
-                trainee.isActive(),
-                trainerDao.findAssignedByTraineeUsername(trainee.getUserName())
-        );
+        return new TraineeProfile(trainee.getUserName(), trainee.getFirstName(), trainee.getLastName(), trainee.getDateOfBirth(), trainee.getAddress(), trainee.isActive(), trainerDao.findAssignedByTraineeUsername(trainee.getUserName()));
     }
 }

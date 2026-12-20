@@ -14,4 +14,6 @@ public interface AuthenticationUseCase {
     void changeTrainerPassword(String username, String currentPassword, String newPassword);
 
     void changeTraineePassword(String username, String currentPassword, String newPassword);
+
+    AuthenticatedUser authenticateForReactivation(String username, String password);
 }
