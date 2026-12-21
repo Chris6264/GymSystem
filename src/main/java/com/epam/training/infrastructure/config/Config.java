@@ -10,7 +10,7 @@ import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
         "com.epam.training.infrastructure.persistence.dao.jpa",
         "com.epam.training.infrastructure.security"
 })
-    public class Config {
+public class Config {
 
     @Bean
     public static PropertySourcesPlaceholderConfigurer propertyConfigurer() {
