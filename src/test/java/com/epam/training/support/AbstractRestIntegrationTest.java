@@ -2,26 +2,22 @@ package com.epam.training.support;
 
 import com.epam.training.Main;
 import com.epam.training.support.config.JpaIntegrationTestConfig;
-import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.context.ConfigurableWebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(
@@ -29,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.*;
         webEnvironment = SpringBootTest.WebEnvironment.MOCK
 )
 @AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractRestIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Autowired
@@ -39,12 +34,6 @@ public abstract class AbstractRestIntegrationTest extends AbstractJpaIntegration
     protected ConfigurableWebApplicationContext webContext;
 
     protected final ObjectMapper json = new ObjectMapper();
-
-    @Override
-    @BeforeAll
-    protected void setUpContext() {
-        initializeContext(webContext);
-    }
 
     public record Credentials(String username, String password) {
 
