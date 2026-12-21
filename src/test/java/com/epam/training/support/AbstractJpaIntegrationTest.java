@@ -1,49 +1,49 @@
 package com.epam.training.support;
 
+import com.epam.training.Main;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.support.config.JpaIntegrationTestConfig;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
 
-import javax.sql.DataSource;
-
+@SpringBootTest(
+        classes = {Main.class, JpaIntegrationTestConfig.class},
+        webEnvironment = SpringBootTest.WebEnvironment.NONE
+)
+@TestPropertySource(
+        locations = "file:.env.test",
+        properties = {
+                "spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/gym_system_test",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.sql.init.mode=always"
+        }
+)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractJpaIntegrationTest {
 
+    @Autowired
     protected ConfigurableApplicationContext context;
 
+    @Autowired
     protected TrainerDao trainerDao;
+
+    @Autowired
     protected TraineeDao traineeDao;
+
+    @Autowired
     protected TrainingDao trainingDao;
+
+    @Autowired
     protected JdbcTemplate jdbcTemplate;
-
-    private boolean ownsContext;
-
-    @BeforeAll
-    protected void setUpContext() {
-        context = new AnnotationConfigApplicationContext(JpaIntegrationTestConfig.class);
-        ownsContext = true;
-        initializeContext(context);
-    }
-
-    protected void initializeContext(ConfigurableApplicationContext context) {
-        this.context = context;
-
-        trainerDao = context.getBean(TrainerDao.class);
-        traineeDao = context.getBean(TraineeDao.class);
-        trainingDao = context.getBean(TrainingDao.class);
-        jdbcTemplate = new JdbcTemplate(context.getBean(DataSource.class));
-
-        validateTestDatabase();
-        initializeTrainingTypes();
-    }
 
     @BeforeEach
     protected void clearTestData() {
@@ -55,28 +55,10 @@ public abstract class AbstractJpaIntegrationTest {
                 """);
     }
 
-    @AfterAll
-    protected void closeContext() {
-        if (ownsContext && context != null) context.close();
-    }
-
     private void validateTestDatabase() {
         String database = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
 
         if (!"gym_system_test".equals(database))
-            throw new IllegalStateException("Refusing to modify a non-test database");
-    }
-
-    private void initializeTrainingTypes() {
-        jdbcTemplate.update("""
-                INSERT INTO public.training_types (
-                    training_type_id,
-                    training_type_name
-                )
-                VALUES (1, 'Cardio'),
-                       (2, 'Strength'),
-                       (3, 'Yoga')
-                ON CONFLICT (training_type_id) DO NOTHING
-                """);
+            throw new IllegalStateException("Refusing to truncate a non-test database");
     }
 }
