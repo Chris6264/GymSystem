@@ -6,6 +6,7 @@ import com.epam.training.application.dto.TrainerProfile;
 import com.epam.training.application.dto.TrainerProfileUpdate;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TrainerUseCase;
+import com.epam.training.application.port.out.RegistrationMetrics;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
@@ -29,6 +30,7 @@ public class TrainerService implements TrainerUseCase {
     private UserCredentialsService userCredentialsService;
     private AuthenticationGuard authenticationGuard;
     private UserStatusService userStatusService;
+    private RegistrationMetrics registrationMetrics;
 
     @Autowired
     public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
@@ -55,6 +57,11 @@ public class TrainerService implements TrainerUseCase {
         this.userStatusService = userStatusService;
     }
 
+    @Autowired
+    public void setRegistrationMetrics(RegistrationMetrics registrationMetrics) {
+        this.registrationMetrics = registrationMetrics;
+    }
+
     @Override
     public ProfileCreationResult<Trainer> create(Trainer trainer) {
         log.debug("Trainer creation requested");
@@ -65,6 +72,8 @@ public class TrainerService implements TrainerUseCase {
         Trainer createdTrainer = trainerDao.create(trainer);
 
         createdTrainer.setPassword(null);
+
+        registrationMetrics.recordTrainerRegistration();
 
         log.debug("Trainer created. Trainer ID: {}", createdTrainer.getTrainerId());
 
