@@ -6,6 +6,7 @@ import com.epam.training.application.exception.AuthorizationException;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.exception.ConflictException;
 import com.epam.training.application.port.out.TraineeDao;
+import com.epam.training.application.port.out.RegistrationMetrics;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
@@ -35,6 +36,7 @@ class TraineeServiceTest {
     @Mock UserCredentialsService credentials;
     @Mock AuthenticationGuard authenticationGuard;
     @Mock UserStatusService userStatusService;
+    @Mock RegistrationMetrics registrationMetrics;
     @InjectMocks TraineeService service;
     private final String username = "John.Smith";
     private final AuthenticationRequest request = new AuthenticationRequest(username, "TestPass123");
@@ -48,14 +50,16 @@ class TraineeServiceTest {
         when(dao.create(input)).thenReturn(entity);
         ProfileCreationResult<Trainee> result=service.create(input);
         assertSame(entity,result.profile()); assertEquals("TestPass123",result.initialPassword()); assertNull(result.profile().getPassword());
-        var order=inOrder(credentials,dao); order.verify(credentials).generateCredentials(input); order.verify(dao).create(input);
+        var order=inOrder(credentials,dao,registrationMetrics); order.verify(credentials).generateCredentials(input); order.verify(dao).create(input); order.verify(registrationMetrics).recordTraineeRegistration();
+        verifyNoMoreInteractions(registrationMetrics);
         verifyNoInteractions(authenticationGuard,userStatusService);
     }
-    @Test void createRejectsInvalidName() { var input=newEntity(); input.setFirstName(" "); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials); }
-    @Test void createRejectsGeneratedProfileId() { var input=newEntity(); input.setTraineeId(9L); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials); }
-    @Test void createRejectsGeneratedUserId() { var input=newEntity(); input.setUserId(9L); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials); }
-    @Test void createRejectsNull() { assertThrows(ValidationException.class,()->service.create(null)); verifyNoInteractions(dao,credentials); }
-    @Test void createPropagatesPersistenceFailure() { var input=newEntity(); when(dao.create(input)).thenThrow(new IllegalStateException("DB failure")); assertThrows(IllegalStateException.class,()->service.create(input)); }
+    @Test void createRejectsInvalidName() { var input=newEntity(); input.setFirstName(" "); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials,registrationMetrics); }
+    @Test void createRejectsGeneratedProfileId() { var input=newEntity(); input.setTraineeId(9L); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials,registrationMetrics); }
+    @Test void createRejectsGeneratedUserId() { var input=newEntity(); input.setUserId(9L); assertThrows(ValidationException.class,()->service.create(input)); verifyNoInteractions(dao,credentials,registrationMetrics); }
+    @Test void createRejectsNull() { assertThrows(ValidationException.class,()->service.create(null)); verifyNoInteractions(dao,credentials,registrationMetrics); }
+    @Test void createPropagatesPersistenceFailure() { var input=newEntity(); when(dao.create(input)).thenThrow(new IllegalStateException("DB failure")); assertThrows(IllegalStateException.class,()->service.create(input)); verifyNoInteractions(registrationMetrics); }
+    @Test void createPropagatesCredentialGenerationFailure() { var input=newEntity(); when(credentials.generateCredentials(input)).thenThrow(new IllegalStateException("Credential generation failed")); assertThrows(IllegalStateException.class,()->service.create(input)); verifyNoInteractions(dao,registrationMetrics); }
     @Test
     void selectMapsProfileAndAssignedUsers() {
         Trainer trainer = TestData.trainer();

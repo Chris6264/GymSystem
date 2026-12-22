@@ -7,6 +7,7 @@ import com.epam.training.application.port.in.TrainingUseCase;
 import com.epam.training.application.port.out.TrainingDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.TraineeDao;
+import com.epam.training.application.port.out.TrainingMetrics;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Training;
@@ -31,6 +32,7 @@ public class TrainingService implements TrainingUseCase {
     private TrainerDao trainerDao;
     private TraineeDao traineeDao;
     private AuthenticationGuard authenticationGuard;
+    private TrainingMetrics trainingMetrics;
 
     @Autowired
     public void setTrainingDao(TrainingDao trainingDao) {
@@ -52,32 +54,23 @@ public class TrainingService implements TrainingUseCase {
         this.authenticationGuard = authenticationGuard;
     }
 
+    @Autowired
+    public void setTrainingMetrics(TrainingMetrics trainingMetrics) {
+        this.trainingMetrics = trainingMetrics;
+    }
+
     @Override
     public Training create(AuthenticationRequest request, TrainingCreationRequest creationRequest) {
-        log.debug("Training creation requested");
+        long started = System.nanoTime();
+        boolean methodSucceeded = false;
 
-        AuthenticatedUser user = authenticationGuard.requireTrainer(request);
-
-        if (creationRequest == null) throw new ValidationException("Training creation request cannot be null");
-
-        validateUsername(creationRequest.traineeUsername(), "Trainee username");
-        validateUsername(creationRequest.trainerUsername(), "Trainer username");
-
-        if (!user.username().equals(creationRequest.trainerUsername())) throw new AuthorizationException("Cannot create training for another trainer");
-
-        Trainer trainer = trainerDao.selectByUsername(creationRequest.trainerUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
-
-        Trainee trainee = traineeDao.selectByUsername(creationRequest.traineeUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
-
-        Training training = new Training(null, trainee.getTraineeId(), trainer.getTrainerId(), creationRequest.trainingName(), trainer.getSpecialization(), creationRequest.trainingDate(), creationRequest.trainingDuration());
-
-        TrainingValidationService.validateForCreation(training);
-
-        Training result = trainingDao.create(training);
-
-        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}", result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
-
-        return result;
+        try {
+            Training result = createTraining(request,creationRequest);
+            methodSucceeded = true;
+            return result;
+        } finally {
+            trainingMetrics.recordCreation(System.nanoTime() - started, methodSucceeded);
+        }
     }
 
     @Override
@@ -126,6 +119,33 @@ public class TrainingService implements TrainingUseCase {
         log.debug("Trainer training search completed. Results: {}", trainings.size());
 
         return trainings;
+    }
+
+    private Training createTraining(AuthenticationRequest request, TrainingCreationRequest creationRequest){
+        log.debug("Training creation requested");
+
+        AuthenticatedUser user = authenticationGuard.requireTrainer(request);
+
+        if (creationRequest == null) throw new ValidationException("Training creation request cannot be null");
+
+        validateUsername(creationRequest.traineeUsername(), "Trainee username");
+        validateUsername(creationRequest.trainerUsername(), "Trainer username");
+
+        if (!user.username().equals(creationRequest.trainerUsername())) throw new AuthorizationException("Cannot create training for another trainer");
+
+        Trainer trainer = trainerDao.selectByUsername(creationRequest.trainerUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
+
+        Trainee trainee = traineeDao.selectByUsername(creationRequest.traineeUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
+
+        Training training = new Training(null, trainee.getTraineeId(), trainer.getTrainerId(), creationRequest.trainingName(), trainer.getSpecialization(), creationRequest.trainingDate(), creationRequest.trainingDuration());
+
+        TrainingValidationService.validateForCreation(training);
+
+        Training result = trainingDao.create(training);
+
+        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}", result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
+
+        return result;
     }
 
     private void validateUsername(String username, String fieldName) {

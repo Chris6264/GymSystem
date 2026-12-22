@@ -3,6 +3,7 @@ package com.epam.training.application.service;
 import com.epam.training.application.dto.*;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.port.in.TraineeUseCase;
+import com.epam.training.application.port.out.RegistrationMetrics;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.security.AuthenticationGuard;
@@ -29,6 +30,7 @@ public class TraineeService implements TraineeUseCase {
     private AuthenticationGuard authenticationGuard;
     private UserStatusService userStatusService;
     private TrainerDao trainerDao;
+    private RegistrationMetrics registrationMetrics;
 
     @Autowired
     public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
@@ -55,6 +57,11 @@ public class TraineeService implements TraineeUseCase {
         this.trainerDao = trainerDao;
     }
 
+    @Autowired
+    public void setRegistrationMetrics(RegistrationMetrics registrationMetrics) {
+        this.registrationMetrics = registrationMetrics;
+    }
+
     @Override
     public ProfileCreationResult<Trainee> create(Trainee trainee) {
         log.debug("Trainee creation requested");
@@ -65,6 +72,8 @@ public class TraineeService implements TraineeUseCase {
         Trainee createdTrainee = traineeDao.create(trainee);
 
         createdTrainee.setPassword(null);
+
+        registrationMetrics.recordTraineeRegistration();
 
         log.debug("Trainee created. Trainee ID: {}", createdTrainee.getTraineeId());
 

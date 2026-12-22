@@ -1,20 +1,21 @@
 # Gym System
 
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Framework](https://img.shields.io/badge/Spring%20Framework-7.1.0-6DB33F)
-![Hibernate](https://img.shields.io/badge/Hibernate-7.4.17.Final-59666C)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 ![Build](https://img.shields.io/badge/Build-Maven-C71A36)
-![Release](https://img.shields.io/badge/Release-v3.0.0-blue)
 ![API](https://img.shields.io/badge/REST-17%20endpoints-blue)
+![Actuator](https://img.shields.io/badge/Monitoring-Actuator-6DB33F)
+![Prometheus](https://img.shields.io/badge/Metrics-Prometheus-E6522C)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D)
-![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.54%25-brightgreen)
-![Branch Coverage](https://img.shields.io/badge/Branch%20Coverage-92.17%25-brightgreen)
+![Line Coverage](https://img.shields.io/badge/Line%20Coverage-96.89%25-brightgreen)
+![Branch Coverage](https://img.shields.io/badge/Branch%20Coverage-92.39%25-brightgreen)
 
-A Gym CRM REST API developed as part of the **EPAM Java Specialization Program — REST module**. It manages trainer and trainee profiles, training sessions and trainer assignments using Spring MVC, embedded Apache Tomcat, PostgreSQL and Hibernate ORM.
+A Gym CRM REST API developed as part of the **EPAM Java Specialization Program — Spring Boot module**. It manages trainer and trainee profiles, training sessions and trainer assignments using Spring Boot, Spring MVC, embedded Apache Tomcat, PostgreSQL and Hibernate ORM.
 
-Version 3.0.0 extends the Spring Core and Hibernate modules with 17 HTTP operations, Basic authentication, role and ownership enforcement, request validation, standardized errors, transaction-correlated logging and automatically generated OpenAPI documentation. The project follows hexagonal architecture and uses Java-based Spring configuration without a Spring Boot application or XML bean definitions.
+The Spring Boot migration builds on the REST v3.0.0 implementation. It replaces manual server bootstrap and persistence configuration with Spring Boot auto-configuration, introduces Actuator, custom health indicators and Prometheus metrics, and supports separate local, development, staging, production and isolated testing environments.
+
+The project follows hexagonal architecture, preserves its 17 REST operations and retains its existing HTTP Basic authentication, role checks, ownership checks, validation, standardized errors and transaction-correlated logging. The current development branch is `feature/spring-boot`; the latest recorded JaCoCo coverage is documented below. Release tags remain subject to final verification.
 
 ## Contents
 
@@ -23,10 +24,12 @@ Version 3.0.0 extends the Spring Core and Hibernate modules with 17 HTTP operati
 - [Technology stack](#technology-stack)
 - [Project structure](#project-structure)
 - [Getting started](#getting-started)
+- [Spring profiles](#spring-profiles)
 - [Database model](#database-model)
 - [Authentication and business rules](#authentication-and-business-rules)
 - [REST API](#rest-api)
 - [OpenAPI and Swagger UI](#openapi-and-swagger-ui)
+- [Actuator and monitoring](#actuator-and-monitoring)
 - [Testing and code coverage](#testing-and-code-coverage)
 - [Logging](#logging)
 - [Troubleshooting](#troubleshooting)
@@ -43,6 +46,11 @@ Version 3.0.0 extends the Spring Core and Hibernate modules with 17 HTTP operati
 - Jakarta Bean Validation, centralized ProblemDetail responses and HTTP status codes.
 - Request/response summaries, transaction identifiers and credential redaction.
 - Automatically generated OpenAPI specification and interactive Swagger UI.
+- Spring Boot startup and embedded Tomcat lifecycle management.
+- Profile-specific database configuration for local, dev, stg, prod and test.
+- Actuator health, info, metrics and Prometheus endpoints on a dedicated loopback management port.
+- Custom health indicators for the training catalog, database schema and HikariCP connection pool.
+- Transaction-aware registration counters, a training creation timer and PostgreSQL-backed gauges.
 - Unit, MockMvc and PostgreSQL integration tests with JaCoCo coverage.
 
 ## Architecture
@@ -56,11 +64,14 @@ flowchart TD
     Filter --> MVC[Spring MVC DispatcherServlet]
     MVC --> Controllers[REST controllers]
     MVC --> Errors[Global exception handler]
+    MVC --> Resolver[Authentication argument resolver]
     Controllers --> Facade[GymFacade]
     Controllers --> WebMapper[Web DTO mappers]
-    Main[Main] --> Context[Spring ApplicationContext]
-    Context -. wires .-> MVC
-    Context -. wires .-> Facade
+    Main[Main / SpringBootApplication] --> Boot[Spring Boot auto-configuration]
+    Profiles[Spring profiles and environment variables] --> Boot
+    Boot -. configures .-> Tomcat
+    Boot -. configures .-> JPA
+    Boot -. configures .-> Pool
     Facade --> In[Input ports / Use cases]
     In --> Services[Application services]
     Services --> Domain[Domain models and validation]
@@ -71,17 +82,25 @@ flowchart TD
     DAO --> Mapper[Entity / domain mappers]
     DAO --> JPA[EntityManager / Hibernate]
     Out --> BCrypt[BCrypt adapter]
+    Out --> Metrics[Micrometer metric adapters]
     JPA --> Pool[HikariCP / JDBC]
     Pool --> DB[(PostgreSQL)]
-    Config[Java-based Spring configuration] -. configures .-> JPA
-    Seed[SQL catalog initializer] --> DB
+    Seed[Boot SQL catalog initialization] --> DB
+    Gauges[Database gauges / JdbcTemplate] --> DB
+    Health[Custom health indicators] --> DB
+    Health --> Pool
+    Metrics --> Registry[MeterRegistry]
+    Gauges --> Registry
+    Registry --> Actuator[Actuator on port 8081]
+    Health --> Actuator
+    Actuator --> Prometheus[Prometheus scrape endpoint]
 ```
 
 | Layer | Responsibility |
 |---|---|
 | Domain | Business models, validation and credential generation rules |
 | Application | Use cases, DTOs, authentication, authorization, orchestration and output ports |
-| Infrastructure | REST controllers, DTOs, argument resolvers, logging, OpenAPI, JPA entities, DAO adapters, mappers, converters, BCrypt and Spring configuration |
+| Infrastructure | REST controllers, DTOs, argument resolvers, logging, OpenAPI, JPA entities, DAO adapters, mappers, converters, BCrypt, monitoring adapters and Spring configuration |
 
 Design principles include dependency inversion, dependency injection, Facade, DAO, separation of concerns, SOLID, KISS and DRY. Hibernate dirty checking manages changes to managed entities; JPQL handles fixed queries and the JPA Criteria API builds dynamic training searches.
 
@@ -90,28 +109,27 @@ Design principles include dependency inversion, dependency injection, Facade, DA
 | Technology | Purpose |
 |---|---|
 | Java 21 | Language and runtime |
-| Spring Framework 7.1.0 | IoC, DI, MVC, ORM, JDBC and transactions |
-| Embedded Apache Tomcat | HTTP server and servlet container |
+| Spring Boot 4.2.1 | Application startup, starters and auto-configuration |
+| Spring Framework | IoC, DI, MVC, ORM, JDBC and transactions |
+| Embedded Apache Tomcat | Spring Boot-managed HTTP server |
 | Jakarta Bean Validation | Request validation |
 | Jackson | JSON serialization and deserialization |
-| MapStruct | Compile-time web DTO mapping |
+| MapStruct / Lombok | Compile-time mapping and boilerplate reduction |
 | Springdoc OpenAPI / Swagger UI | Generated API contract and interactive documentation |
-| Spring MockMvc | REST integration testing |
-| Hibernate ORM 7.4.17.Final | Object-relational mapping |
-| Jakarta Persistence 3.2 | Persistence API |
-| PostgreSQL 17 | Relational database |
-| PostgreSQL JDBC 42.7.15 | Database driver |
+| Hibernate ORM / Jakarta Persistence | Object-relational mapping |
+| PostgreSQL 17 / PostgreSQL JDBC | Relational database and database driver |
 | HikariCP | Connection pooling |
-| Docker Compose | Local database infrastructure |
-| dotenv-java | External environment configuration |
-| Spring Security Crypto | BCrypt password hashing |
-| Lombok | Boilerplate reduction |
-| SLF4J / Logback | Structured application logging |
+| Spring Profiles and Config Data | External environment configuration |
+| Spring Boot Actuator | Health and management endpoints |
+| Micrometer / Prometheus registry | Custom metrics and scrape output |
+| Spring Security Crypto | BCrypt password hashing; no full Spring Security filter chain |
+| SLF4J / Logback | Application logging |
 | Maven | Dependency management and build |
-| JUnit Jupiter / Mockito | Unit and integration tests |
+| JUnit Jupiter / Mockito / MockMvc | Unit and integration tests |
 | JaCoCo | Coverage analysis |
+| Docker Compose (optional) | Local database infrastructure |
 
-Versioned dependencies are based on the project configuration recorded during development; `pom.xml` is authoritative for dependency versions.
+The Spring Boot parent manages supported dependency versions. The project's `pom.xml` remains authoritative for explicit overrides and resolved versions. The migration was tested using Java 21 and PostgreSQL 17.
 
 ## Project structure
 
@@ -147,6 +165,9 @@ gym-system/
     │   │       │   ├── entity/
     │   │       │   └── mapper/
     │   │       ├── security/
+    │   │       ├── monitoring/
+    │   │       │   ├── health/
+    │   │       │   └── metrics/
     │   │       └── web/
     │   │           ├── advice/
     │   │           ├── controller/
@@ -155,11 +176,14 @@ gym-system/
     │   │           ├── exception/
     │   │           ├── filter/
     │   │           ├── mapper/
-    │   │           ├── security/
-    │   │           └── server/
+    │   │           └── security/
     │   └── resources/
     │       ├── db/seed/training_types.sql
-    │       ├── swagger-ui/
+    │       ├── application.properties
+    │       ├── application-local.properties
+    │       ├── application-dev.properties
+    │       ├── application-stg.properties
+    │       ├── application-prod.properties
     │       └── logback.xml
     └── test/
         ├── java/com/epam/training/
@@ -167,23 +191,24 @@ gym-system/
         │   ├── domain/
         │   ├── infrastructure/
         │   └── support/
-        └── resources/junit-platform.properties
+        └── resources/
+            ├── application-test.properties
+            └── junit-platform.properties
 ```
 
 ## Getting started
 
 ### Prerequisites
 
-- JDK 21
-- Apache Maven
-- Docker Engine or Docker Desktop with Compose v2
+- JDK 21 and Apache Maven
+- PostgreSQL 17 (native installation or Docker with Compose v2)
+- PostgreSQL command-line tools (`psql`, `pg_dump`) for provisioning
 - Git
 
 ```bash
 java -version
 mvn -version
-docker --version
-docker compose version
+psql --version
 ```
 
 ### 1. Clone the repository
@@ -191,34 +216,44 @@ docker compose version
 ```bash
 git clone https://github.com/Chris6264/GymSystem.git
 cd GymSystem
+git switch feature/spring-boot
 ```
 
-Use `feature/rest` during development or `main` after integration. For the final release snapshot, check out `v3.0.0` once the tag has been published.
+After integration, use the branch or release tag published by the repository maintainer.
 
 ### 2. Configure the environment
 
-Create `.env` and `.env.test` in the project root. If sanitized example files are available, copy them first:
+Copy the sanitized templates in the project root:
 
 ```bash
 cp .env.example .env
 cp .env.test.example .env.test
 ```
 
-The following is an **illustrative configuration**. Match connection variable names to `DataSourceConfig`, Hibernate settings to `JpaConfig`, and the catalog flag to `DatabaseInitializerConfig`. Replace placeholders with local credentials; never commit real passwords.
+Replace the example usernames and passwords with your actual local PostgreSQL credentials. The recommended example roles are `gym_app` and `gym_test`; create them first or use the corresponding existing local roles. Never commit actual credentials.
 
-Development `.env`:
+Local development `.env`:
 
 ```dotenv
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=gym_system
-SERVER_PORT=8080
 DB_USER=gym_app
-DB_PASSWORD=replace_with_local_password
+DB_PASSWORD=your_local_password
+DB_POOL_NAME=GymSystemLocalPool
+DB_POOL_MAX_SIZE=10
+DB_POOL_MIN_IDLE=2
+DB_CONNECTION_TIMEOUT=30000
+DB_IDLE_TIMEOUT=600000
+DB_MAX_LIFETIME=1800000
 HIBERNATE_DDL_AUTO=update
 HIBERNATE_SHOW_SQL=false
 HIBERNATE_FORMAT_SQL=true
-DB_INITIALIZE=true
+HIBERNATE_DEFAULT_SCHEMA=public
+HIBERNATE_JDBC_TIME_ZONE=UTC
+DB_INIT_MODE=always
+SERVER_PORT=8080
+MANAGEMENT_PORT=8081
 ```
 
 Test `.env.test`:
@@ -228,119 +263,101 @@ DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=gym_system_test
 DB_USER=gym_test
-DB_PASSWORD=replace_with_test_password
-HIBERNATE_DDL_AUTO=create-drop
-HIBERNATE_SHOW_SQL=false
-HIBERNATE_FORMAT_SQL=false
-DB_INITIALIZE=true
+DB_PASSWORD=your_test_password
 ```
+
+Spring Boot imports `.env` only with the local profile, and `.env.test` only with the test profile. The latter is required. The test profile fixes the pool settings, schema generation and SQL initialization. Environment variables have higher priority than imported configuration, so check the target before running the app.
 
 | Setting | Purpose |
 |---|---|
-| `SERVER_PORT` | Embedded HTTP server port (default 8080) |
-| `DB_HOST`, `DB_PORT` | PostgreSQL host and published port |
-| `DB_NAME` | Target database; `gym_system_test` is required for integration tests |
-| `DB_USER`, `DB_PASSWORD` | Illustrative connection credential keys; check actual config |
-| `HIBERNATE_DDL_AUTO` | Schema management strategy |
-| `HIBERNATE_SHOW_SQL`, `HIBERNATE_FORMAT_SQL` | Illustrative SQL logging keys; check actual config |
-| `DB_INITIALIZE` | Enables the SQL catalog initializer; use `DB_INITIALIZE_CATALOG` instead if the flag was renamed in code |
+| `SERVER_PORT` | REST server port (default 8080) |
+| `MANAGEMENT_PORT` | Loopback management server port (default 8081) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | PostgreSQL connection target |
+| `DB_USER`, `DB_PASSWORD` | Database credentials |
+| `DB_POOL_*` | Local and deployment HikariCP pool settings |
+| `HIBERNATE_DDL_AUTO`, `HIBERNATE_SHOW_SQL` | Local schema management and SQL output |
+| `DB_INIT_MODE` | Local catalog initialization (`always` or `never`) |
 
-`update` is convenient for local development; `validate` checks an existing schema without modifying it. `create-drop` is exclusively for disposable tests. For deployment, prefer explicit, versioned migrations and `validate`.
-
-Ensure local secrets are ignored by Git:
+Add or retain the following in `.gitignore`:
 
 ```gitignore
 .env
 .env.test
 ```
 
-Track sanitized `.env.example` and `.env.test.example` templates only. Verify with `git check-ignore .env .env.test` and `git ls-files -- .env .env.test` (the latter should return no paths). System environment variables may override dotenv values; verify them before running tests.
-
-### 3. Start PostgreSQL using Docker Compose
-
-From the project root, using the repository's Compose configuration:
+Verify that the real files are ignored and not tracked:
 
 ```bash
-docker compose config --services
+git check-ignore .env .env.test
+git ls-files -- .env .env.test
+```
+
+The second command must return no paths. Track sanitized templates only.
+
+### 3. Prepare PostgreSQL
+
+Use your native PostgreSQL installation, or start the repository's optional Compose database infrastructure:
+
+```bash
 docker compose up -d
 docker compose ps
-docker compose logs --tail=50
 ```
 
-The Java application runs on the host and connects to PostgreSQL through the published port, normally `localhost:5432`. Docker provides the database infrastructure; the Java process hosts the HTTP server.
+The Java application runs on the host by default. Do not start a second database on the same port if PostgreSQL is already running locally.
 
-If preparing a new local Compose file, the following is a **reference example**, not a required replacement for the repository's configuration:
-
-```yaml
-services:
-  postgres:
-    image: postgres:17
-    environment:
-      POSTGRES_DB: ${DB_NAME:-gym_system}
-      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${DB_PORT:-5432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-volumes:
-  postgres_data:
-```
-
-The official image applies its initial database/user settings only when initializing an empty data directory. Changing `.env` does not recreate databases or reset existing passwords. Keep the named volume to preserve development data.
-
-### 4. Prepare the separate test database
-
-If the Compose setup does not already provision `gym_system_test`, create it with an administrative PostgreSQL account. For the reference Compose service above, open `psql` as the configured initial PostgreSQL user (replace service and role names for the actual setup):
+Using an administrative role (substitute the actual role), connect to PostgreSQL:
 
 ```bash
-docker compose exec postgres psql -U gym_app -d postgres
+psql -h localhost -U admin -d postgres
 ```
 
-In `psql`, if the role and database do not already exist:
+If needed, create the two local roles and assign passwords interactively:
 
 ```sql
+CREATE ROLE gym_app LOGIN;
 CREATE ROLE gym_test LOGIN;
 ```
 
 ```text
+\password gym_app
 \password gym_test
 ```
 
+Create the databases only if they do not already exist:
+
 ```sql
+CREATE DATABASE gym_system OWNER gym_app;
+CREATE DATABASE gym_system_dev OWNER gym_app;
+CREATE DATABASE gym_system_stg OWNER gym_app;
+CREATE DATABASE gym_system_prod OWNER gym_app;
 CREATE DATABASE gym_system_test OWNER gym_test;
 ```
 
-```text
-\q
-```
+The dev, stg and prod databases above are local simulations, not deployed infrastructure. In an actual deployment, use environment-specific, least-privilege roles and credentials. Restrict database grants as needed; a database name alone does not provide access isolation.
 
-Use the password set interactively in `.env.test`. Prefer a dedicated non-superuser for tests, with ownership of the disposable test database and no access to development data. In PostgreSQL, databases may grant `CONNECT` to `PUBLIC` by default; restrict grants as appropriate for stronger isolation. The reference image's initial role is an administrator; use a separate least-privilege application role for non-local deployments.
+**Warning:** tests use Hibernate `create-drop` and truncate tables. Use a dedicated, disposable test database and credentials with no access to valuable data. The integration test guard checks the active profile, configured database name and actual connection before destructive operations.
 
-**Warning:** integration tests perform schema creation/deletion and truncate data. Never use a valuable or shared database for `gym_system_test`. Test configuration verifies both the configured database name and the actual connection before destructive operations.
-
-### 5. Compile and run
+### 4. Build and start local development
 
 ```bash
-mvn clean compile
+mvn clean verify
+mvn spring-boot:run
 ```
 
-Run `com.epam.training.Main` from the IDE with the project root as its working directory, or use Maven:
+The default profile is `local`. You can also start `com.epam.training.Main` from your IDE with the project root as its working directory.
+
+Spring Boot auto-configures the embedded Tomcat server, data source and JPA infrastructure. Stop the application with Ctrl+C or the IDE stop control; Spring Boot manages shutdown.
+
+To build and run the executable JAR:
 
 ```bash
-mvn compile exec:java -Dexec.mainClass=com.epam.training.Main
+mvn clean package
+java -jar target/gym-system-1.0-SNAPSHOT.jar --spring.profiles.active=local
 ```
 
-The application initializes Spring, Hibernate and the training type catalog, starts embedded Tomcat and waits for HTTP requests. Keep it running while using the API. Stop it with Ctrl+C or the IDE stop control; the lifecycle code closes the server and Spring context.
+If the Maven artifact version changes, use the actual generated JAR name. Verify the API at `http://localhost:8080/swagger-ui/index.html` and health at `http://localhost:8081/actuator/health`.
 
-Default URLs: `http://localhost:8080/swagger-ui/index.html` and `http://localhost:8080/v3/api-docs`. Use HTTPS or a TLS-terminating proxy outside trusted local development environments.
-
-### 6. Stop the database
+### 5. Stop PostgreSQL (when using Compose)
 
 ```bash
 docker compose stop
@@ -348,7 +365,78 @@ docker compose stop
 docker compose down
 ```
 
-Do not use `docker compose down -v` unless intentionally deleting the database volume and all of its data.
+Do not use `docker compose down -v` unless intentionally deleting the database volume and all its data.
+
+## Spring profiles
+
+Spring Boot loads common settings from `application.properties` and environment-specific overrides from `application-{profile}.properties`. The test profile lives under `src/test/resources`.
+
+| Profile | Default database | Hibernate DDL | SQL seed | Default max pool | Health details |
+|---|---|---|---|---:|---|
+| local (default) | gym_system | update | always | 10 | always |
+| dev | gym_system_dev | update | always | 10 | always |
+| stg | gym_system_stg | validate | never | 15 | never |
+| prod | gym_system_prod | validate | never | 20 | never |
+| test | gym_system_test | create-drop | always | 5 | always |
+
+The local DDL and seed settings can be overridden by the supported `.env` keys. These pool sizes are project defaults, not production capacity recommendations.
+
+### Select a profile
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+For dev, stg or prod, supply the database connection explicitly. The following commands simulate the environments against the local PostgreSQL instance. Replace the username with the database owner or authorized application role.
+
+```bash
+export DB_HOST=localhost
+export DB_PORT=5432
+export DB_USER=gym_app
+printf "Database password: "
+read -rs DB_PASSWORD
+export DB_PASSWORD
+printf "\n"
+
+DB_NAME=gym_system_dev mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Stop the previous instance before starting another on the same ports.
+
+### Prepare staging and production schemas
+
+The staging and production profiles validate an existing schema rather than modifying it. For local verification, first let dev create its schema, then export only definitions (no user data). Run the following against the empty staging and production simulation databases:
+
+```bash
+pg_dump -h localhost -U gym_app --schema-only --no-owner --no-privileges \
+  -d gym_system_dev -f /tmp/gym-system-schema.sql
+
+psql -X -h localhost -U gym_app -d gym_system_stg \
+  -v ON_ERROR_STOP=1 --single-transaction \
+  -f /tmp/gym-system-schema.sql -f src/main/resources/db/seed/training_types.sql
+
+psql -X -h localhost -U gym_app -d gym_system_prod \
+  -v ON_ERROR_STOP=1 --single-transaction \
+  -f /tmp/gym-system-schema.sql -f src/main/resources/db/seed/training_types.sql
+```
+
+Do not restore over populated databases. Real deployments should use versioned, reviewed schema migrations and secure credentials; automated versioned migrations are not part of this module.
+
+Start the profiles individually:
+
+```bash
+DB_NAME=gym_system_stg mvn spring-boot:run -Dspring-boot.run.profiles=stg
+
+DB_NAME=gym_system_prod mvn spring-boot:run -Dspring-boot.run.profiles=prod
+```
+
+Check the selected profile, actual database JDBC URL and HikariCP pool name in startup logs, then query:
+
+```bash
+curl -fsS http://localhost:8081/actuator/health
+```
+
+Use a fresh terminal or clear previously exported connection variables before returning to local development so they do not override `.env`. The test profile is activated automatically by the integration test base class using `@ActiveProfiles("test")`.
 
 ## Database model
 
@@ -412,7 +500,7 @@ erDiagram
 
 ### Catalog initialization
 
-`DatabaseInitializerConfig` registers Spring's `DataSourceInitializer` and depends on `entityManagerFactory`, ensuring schema initialization precedes execution of `db/seed/training_types.sql`. The SQL script populates the fixed catalog idempotently. There is no public CRUD API for training types.
+Spring Boot SQL initialization runs `db/seed/training_types.sql` when `spring.sql.init.mode=always`. The shared configuration defers SQL initialization until after JPA initialization. The script populates the fixed catalog idempotently. The staging and production profiles require the catalog to be provisioned beforehand. There is no public CRUD API for training types.
 
 | ID | Training type |
 |---:|---|
@@ -569,7 +657,7 @@ The `X-Transaction-Id` response header correlates HTTP requests with application
 - Swagger UI: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 - OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
 
-Springdoc generates the contract from controllers, DTO annotations and Spring MVC mappings. `OpenApiConfig` configures metadata and Basic authentication; `OpenApiDocumentationConfig` registers reusable error responses, the problem schema and transaction header. The UI is served using Swagger UI web assets without converting the application to Spring Boot.
+Springdoc generates the contract from controllers, DTO annotations and Spring MVC mappings. `OpenApiConfig` configures metadata and Basic authentication; `OpenApiDocumentationConfig` registers reusable error responses, the problem schema and transaction header. The Springdoc Web MVC UI starter supplies the generated documentation and bundled Swagger UI. No manually registered web context or custom server is needed.
 
 Use **Authorize** to enter local test credentials for protected operations. Registration does not require authorization. Avoid exposing passwords or Authorization headers in screenshots.
 
@@ -580,9 +668,62 @@ curl -fsS http://localhost:8080/v3/api-docs | jq '[.paths[] | to_entries[] | sel
 
 Expected operation count: **17**. Export the live specification for delivery evidence if needed.
 
+## Actuator and monitoring
+
+The management HTTP server listens on loopback (`127.0.0.1`) using port 8081 by default. The exposed endpoints are read-only; others are unavailable by default.
+
+| Endpoint | Purpose |
+|---|---|
+| `/actuator/health` | Application and custom health status |
+| `/actuator/info` | Application name and description |
+| `/actuator/metrics` | Meter names and individual metrics |
+| `/actuator/prometheus` | Prometheus scrape format |
+
+```bash
+curl -fsS http://localhost:8081/actuator/health
+curl -fsS http://localhost:8081/actuator/info
+curl -fsS http://localhost:8081/actuator/metrics
+curl -fsS http://localhost:8081/actuator/prometheus | grep -E '^gym_'
+```
+
+### Custom health indicators
+
+| Indicator | Purpose |
+|---|---|
+| `TrainingCatalogHealthIndicator` | Verifies the expected training type catalog |
+| `DatabaseSchemaHealthIndicator` | Checks required tables in the configured public schema |
+| `ConnectionPoolHealthIndicator` | Checks HikariCP pool availability |
+
+Staging and production hide internal health details. The management server is intentionally local-only; a remote Prometheus deployment must use approved private networking and access controls rather than exposing the management port publicly.
+
+### Custom metrics
+
+| Micrometer name | Type | Tags | Semantics |
+|---|---|---|---|
+| `gym.registrations` | Counter | profile=trainer/trainee | Successful registrations after transaction commit |
+| `gym.users` | Gauge | status=active/inactive | Current persisted user counts |
+| `gym.profiles` | Gauge | profile=trainer/trainee | Current persisted profile counts |
+| `gym.trainings` | Gauge | — | Current persisted training count |
+| `gym.training.creation` | Timer | outcome=success/failure/unknown | Creation service execution duration and count, classified by transaction outcome |
+
+The registry also tags metrics with `application=gym-system`. Counters and timers are process-local and reset after restart. Gauges query PostgreSQL at collection time and reflect current database state; a failed query is reported as NaN rather than zero.
+
+The training timer measures the service method body, not total HTTP latency or time spent committing. A successful return is classified after transaction completion when a transaction is active. Rollbacks count as failures; indeterminate outcomes use `unknown`. Events rejected before entering the training service are not counted by this timer.
+
+Examples:
+
+```bash
+curl -fsS 'http://localhost:8081/actuator/metrics/gym.registrations?tag=profile:trainer'
+curl -fsS 'http://localhost:8081/actuator/metrics/gym.users?tag=status:active'
+curl -fsS 'http://localhost:8081/actuator/metrics/gym.training.creation?tag=outcome:success'
+curl -fsS http://localhost:8081/actuator/prometheus | grep -E '^gym_'
+```
+
+The Prometheus text endpoint is available without installing a separate Prometheus server. To store time series or build dashboards, configure an external collector with network access to this management endpoint.
+
 ## Testing and code coverage
 
-The suite uses JUnit Jupiter and Mockito for isolated unit tests, Spring MockMvc for HTTP scenarios and real Spring/Hibernate/PostgreSQL integration tests. Test fixtures create controlled data; integration tests use `.env.test`, reset database state between scenarios and run sequentially.
+The suite uses JUnit Jupiter and Mockito for isolated unit tests, Spring MockMvc for HTTP scenarios and real Spring/Hibernate/PostgreSQL integration tests. Test fixtures create controlled data; integration tests use `@ActiveProfiles("test")` and `.env.test`, reset database state between scenarios and run sequentially.
 
 | Test area | Representative tests |
 |---|---|
@@ -591,17 +732,20 @@ The suite uses JUnit Jupiter and Mockito for isolated unit tests, Spring MockMvc
 | Credentials and security | `AuthenticationServiceTest`, `AuthenticationGuardTest`, `UserCredentialsServiceTest`, `BCryptPasswordEncoderAdapterTest`, `SensitiveDtoTest` |
 | Persistence | `JpaTrainerDaoIntegrationTest`, `JpaTraineeDaoIntegrationTest`, `JpaTrainingDaoIntegrationTest`, `JpaUserDaoIntegrationTest` |
 | End-to-end Java use cases | `GymFacadeIntegrationTest` |
-| Configuration and catalog | `ConfigTest` |
+| Configuration and catalog | `ConfigIntegrationTest` |
 | REST registration and authentication | `RestRegistrationAuthenticationIntegrationTest` |
 | REST profiles, assignments and trainings | MockMvc integration scenarios |
 | HTTP logging and API documentation | Transaction tracing, credential redaction and OpenAPI contract checks |
-| Application lifecycle | `MainTest` (mock server, no blocking await) |
+| Application lifecycle | `MainTest` |
+| Actuator | `ActuatorIntegrationTest` and custom health indicator tests |
+| Custom metrics | `MicrometerRegistrationMetricsTest`, `GymGaugeMetricsTest`, `MicrometerTrainingMetricsTest`, `MetricsIntegrationTest` |
+| Authentication coverage | `AuthenticationCoverageIntegrationTest`: two public endpoints, 15 protected endpoints checked for missing and incorrect credentials |
 
 Coverage includes invalid credentials, inactive profile authentication restrictions, secure self-reactivation, role and ownership checks, username collisions, password updates, activation/deactivation, cascade deletion, dynamic search criteria, many-to-many assignments, duration conversion and catalog initialization.
 
 Additional regression tests verify that inactive users cannot access protected resources, change passwords or reactivate their profiles through regular profile updates. Self-reactivation is tested for valid credentials, invalid credentials, incorrect roles and ownership violations.
 
-A regression discovered during integration testing was the missing write-transaction annotation on `changeTraineePassword`. The fix ensures password changes are committed rather than silently remaining in a read-only persistence context.
+Authentication regression tests retain coverage of password changes, inactive profiles, role restrictions and self-reactivation. The new metrics tests also cover commit and rollback behavior.
 
 ### Run tests
 
@@ -628,9 +772,9 @@ JaCoCo HTML report: `target/site/jacoco/index.html`.
 open target/site/jacoco/index.html
 ```
 
-### Recorded results — December 20, 2026
+### Historical REST-module results — December 20, 2026
 
-The following measurements were calculated from the local JaCoCo report after implementing active profile authentication validation and secure self-reactivation in response to mentor feedback.
+The following measurements were recorded in the prior REST module after implementing active profile restrictions and secure self-reactivation. They are historical and are **not** the coverage of the current Spring Boot branch. Run `mvn clean verify` to obtain the current results.
 
 | Metric | Covered / Total | Coverage |
 |---|---:|---:|
@@ -640,18 +784,47 @@ The following measurements were calculated from the local JaCoCo report after im
 | Methods | 392 / 416 | 94.23% |
 | Classes | 106 / 107 | 99.07% |
 
+### Spring Boot results — December 22, 2026
+
+The latest supplied JaCoCo report for the Spring Boot migration records the following totals. Percentages are calculated from the covered and total counts.
+
+| Metric | Covered / Total | Coverage |
+|---|---:|---:|
+| Instructions | 6,338 / 6,488 | 97.69% |
+| Lines | 1,370 / 1,414 | **96.89%** |
+| Branches | 328 / 355 | 92.39% |
+| Methods | 403 / 422 | 95.50% |
+| Classes | 109 / 110 | 99.09% |
+
+The application and web security packages, configuration and custom health indicators each report 100% instruction and branch coverage. The application service package reports 98% instruction coverage and 100% branch coverage, as displayed by JaCoCo.
+
 ### Coverage evolution
 
-| Metric | Hibernate release | REST v3.0.0 (December 15, 2026) | Authentication fix (December 20, 2026) |
-|---|---:|---:|---:|
-| Line coverage | 96.53% | 96.51% | 96.54% |
-| Branch coverage | 93.33% | 91.98% | 92.17% |
+| Metric | Hibernate release | REST v3.0.0 (December 15, 2026) | Authentication fix (December 20, 2026) | Spring Boot (December 22, 2026) |
+|---|---:|---:|---:|---:|
+| Line coverage | 96.53% | 96.51% | 96.54% | 96.89% |
+| Branch coverage | 93.33% | 91.98% | 92.17% | 92.39% |
 
 The authentication fix introduces additional unit and integration tests for inactive profiles, password change restrictions, secure self-reactivation and authorization checks.
 
-The REST module adds a substantially larger HTTP and infrastructure surface. Coverage includes generated mapper code where reported by JaCoCo. The lifecycle tests exercise startup and cleanup without running a blocking real `Main.main()`.
+The REST module adds a substantially larger HTTP and infrastructure surface. Coverage includes generated mapper code where reported by JaCoCo. 
 
 Test counts and pass/fail totals must be verified using the corresponding Surefire reports. Coverage is an indicator of exercised code, not proof of correctness or absence of security defects.
+
+### Spring Boot delivery verification
+
+Before publishing the final feature branch:
+
+```bash
+mvn clean verify
+git status --short
+git diff --check
+git check-ignore .env .env.test
+git ls-files -- .env .env.test
+git log --graph --oneline --decorate -25
+```
+
+Use `target/surefire-reports/` for actual test counts and failures, and `target/site/jacoco/index.html` for the latest coverage percentages. Do not reuse previous release coverage as the current result.
 
 ## Logging
 
@@ -672,16 +845,15 @@ Passwords, hashes and initial credentials must not be written to logs. Avoid ena
 
 | Symptom | Check |
 |---|---|
-| Connection refused | Start Docker and check `docker compose ps`; verify host and published port. |
+| Connection refused | Start the native PostgreSQL service or check `docker compose ps`; verify host and port. |
 | Password authentication failed | Check role credentials against the existing PostgreSQL instance; changing `.env` alone does not change database passwords. |
-| Database does not exist | Provision the required development or test database. |
+| Database does not exist | Provision the database for the selected profile. |
 | Schema validation failed | Check DDL mode and existing schema; use `update` only for local development or apply explicit migrations. |
-| Training type not found | Confirm catalog flag, SQL resource path and catalog rows. |
-| Tests refuse to start | Verify `.env.test`, `DB_NAME=gym_system_test`, `HIBERNATE_DDL_AUTO=create-drop` and environment overrides. |
+| Training type not found | Verify `spring.sql.init.mode` / `DB_INIT_MODE`, the seed SQL, and catalog rows. |
+| Tests refuse to start | Verify the active test profile, `.env.test`, `DB_NAME=gym_system_test`, and the actual PostgreSQL target. |
 | No JaCoCo report | Run `mvn clean verify` and check JaCoCo configuration in `pom.xml`. |
-| HTTP connection refused | Start `Main`, confirm `SERVER_PORT` and check Tomcat startup logs. |
-| Swagger UI or specification unavailable | Confirm the running build and check `/v3/api-docs` and web resource mappings. |
+| HTTP connection refused | Run `mvn spring-boot:run`, confirm `SERVER_PORT` and check Tomcat startup logs. |
+| Swagger UI or specification unavailable | Confirm the running build, Springdoc starter, and `/v3/api-docs`. |
 | Duplicate SQL messages | Set `HIBERNATE_SHOW_SQL=false` when using the `org.hibernate.SQL` logger. |
-| Tests never terminate | Do not invoke the blocking real `Main.main()` directly in a unit test. |
-
-
+| UnknownHostException: `${DB_HOST}` | Supply database environment variables for dev, stg and prod in the same terminal. |
+| Management endpoint unreachable | Ensure the application is running, use `127.0.0.1:8081`, and check `MANAGEMENT_PORT`. |
