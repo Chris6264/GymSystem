@@ -8,12 +8,16 @@ import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.util.Arrays;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class JpaIntegrationTestConfig {
 
     @Bean
     public static BeanPostProcessor testDatabaseGuard(Environment environment) {
+
+        if (!Arrays.equals(environment.getActiveProfiles(), new String[]{"test"}))
+            throw new IllegalStateException("Integration tests require only the test profile");
 
         if (!"gym_system_test".equals(environment.getProperty("DB_NAME")))
             throw new IllegalStateException("Integration tests require gym_system_test");
