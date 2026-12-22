@@ -12,20 +12,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 @SpringBootTest(
         classes = {Main.class, JpaIntegrationTestConfig.class},
         webEnvironment = SpringBootTest.WebEnvironment.NONE
 )
-@TestPropertySource(
-        locations = "file:.env.test",
-        properties = {
-                "spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/gym_system_test",
-                "spring.jpa.hibernate.ddl-auto=create-drop",
-                "spring.sql.init.mode=always"
-        }
-)
+@ActiveProfiles("test")
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/gym_system_test",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.sql.init.mode=always"
+})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractJpaIntegrationTest {
