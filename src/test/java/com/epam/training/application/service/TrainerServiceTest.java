@@ -9,6 +9,7 @@ import com.epam.training.application.exception.AuthorizationException;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.exception.ConflictException;
 import com.epam.training.application.port.out.TrainerDao;
+import com.epam.training.application.port.out.RegistrationMetrics;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.application.security.UserStatusService;
@@ -36,6 +37,7 @@ class TrainerServiceTest {
     @Mock UserCredentialsService credentials;
     @Mock AuthenticationGuard authenticationGuard;
     @Mock UserStatusService userStatusService;
+    @Mock RegistrationMetrics registrationMetrics;
     @InjectMocks TrainerService service;
 
     private final String username = "Jane.Smith";
@@ -71,9 +73,11 @@ class TrainerServiceTest {
         assertEquals("TestPass123", result.initialPassword());
         assertNull(result.profile().getPassword());
 
-        var order = inOrder(credentials, dao);
+        var order = inOrder(credentials, dao, registrationMetrics);
         order.verify(credentials).generateCredentials(input);
         order.verify(dao).create(input);
+        order.verify(registrationMetrics).recordTrainerRegistration();
+        verifyNoMoreInteractions(registrationMetrics);
 
         verifyNoInteractions(authenticationGuard, userStatusService);
     }
@@ -84,7 +88,7 @@ class TrainerServiceTest {
         input.setFirstName(" ");
 
         assertThrows(ValidationException.class, () -> service.create(input));
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(dao, credentials, registrationMetrics);
     }
 
     @Test
@@ -93,7 +97,7 @@ class TrainerServiceTest {
         input.setTrainerId(9L);
 
         assertThrows(ValidationException.class, () -> service.create(input));
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(dao, credentials, registrationMetrics);
     }
 
     @Test
@@ -102,13 +106,13 @@ class TrainerServiceTest {
         input.setUserId(9L);
 
         assertThrows(ValidationException.class, () -> service.create(input));
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(dao, credentials, registrationMetrics);
     }
 
     @Test
     void createRejectsNull() {
         assertThrows(ValidationException.class, () -> service.create(null));
-        verifyNoInteractions(dao, credentials);
+        verifyNoInteractions(dao, credentials, registrationMetrics);
     }
 
     @Test
@@ -118,6 +122,17 @@ class TrainerServiceTest {
         when(dao.create(input)).thenThrow(new IllegalStateException("DB failure"));
 
         assertThrows(IllegalStateException.class, () -> service.create(input));
+        verifyNoInteractions(registrationMetrics);
+    }
+
+    @Test
+    void createPropagatesCredentialGenerationFailure() {
+        var input = newEntity();
+
+        when(credentials.generateCredentials(input)).thenThrow(new IllegalStateException("Credential generation failed"));
+
+        assertThrows(IllegalStateException.class, () -> service.create(input));
+        verifyNoInteractions(dao, registrationMetrics);
     }
 
     @Test
