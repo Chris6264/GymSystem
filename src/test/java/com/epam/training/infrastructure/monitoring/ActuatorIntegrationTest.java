@@ -76,6 +76,22 @@ class ActuatorIntegrationTest extends AbstractJpaIntegrationTest {
         assertEquals(404, get(applicationPort, "/actuator/health").statusCode());
     }
 
+    @Test
+    void shouldExposeDatabaseSchemaHealthIndicator() throws Exception {
+        var response = get(managementPort, "/actuator/health/databaseSchema");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("UP", json.readTree(response.body()).path("status").asText());
+    }
+
+    @Test
+    void shouldExposeConnectionPoolHealthIndicator() throws Exception {
+        var response = get(managementPort, "/actuator/health/connectionPool");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("UP", json.readTree(response.body()).path("status").asText());
+    }
+
     private HttpResponse<String> get(int port, String path) throws Exception {
         try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var request = HttpRequest.newBuilder()
