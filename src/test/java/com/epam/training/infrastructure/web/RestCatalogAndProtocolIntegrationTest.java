@@ -25,10 +25,18 @@ class RestCatalogAndProtocolIntegrationTest extends AbstractRestIntegrationTest 
             var result=call(endpoint.method(),endpoint.path(),null,endpoint.body(),401); problem(result,401); assertNotNull(result.getResponse().getHeader("WWW-Authenticate"));
         }
     }
-    @Test void unknownApiPathAndUnsupportedMethodAreHandled() throws Exception {
-        problem(call("GET","/api/unknown-endpoint",null,null,404),404);
-        problem(call("POST","/api/training-types",null,null,405),405);
+
+    @Test
+    void unknownApiPathAndUnsupportedMethodAreHandled() throws Exception {
+        problem(call("GET", "/api/unknown-endpoint", null, null, 401), 401);
+        problem(call("POST", "/api/training-types", null, null, 401), 401);
+        var user = registerTrainee("Emily", "Smith");
+        problem(call("GET", "/api/unknown-endpoint", user, null, 404), 404);
+        var unsupported = call("POST", "/api/training-types", user, null, 405);
+        problem(unsupported, 405);
+        assertTrue(unsupported.getResponse().getHeader("Allow").contains("GET"));
     }
+
     @Test void transactionIdsDifferAcrossSuccessAndErrors() throws Exception {
         var user=registerTrainee("Emily","Smith");
         var success=call("GET","/api/training-types",user,null,200); var error=call("GET","/api/training-types",null,null,401);
