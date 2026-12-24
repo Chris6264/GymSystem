@@ -6,119 +6,112 @@ import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Training;
 import com.epam.training.domain.model.TrainingType;
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Component
+@AllArgsConstructor
 public class GymFacade {
+
     private final TraineeUseCase traineeUseCase;
     private final TrainerUseCase trainerUseCase;
     private final TrainingUseCase trainingUseCase;
-    private final AuthenticationUseCase authenticationUseCase;
     private final TrainingTypeUseCase trainingTypeUseCase;
-
-    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase, AuthenticationUseCase authenticationUseCase, TrainingTypeUseCase trainingTypeUseCase) {
-        this.traineeUseCase = traineeUseCase;
-        this.trainerUseCase = trainerUseCase;
-        this.trainingUseCase = trainingUseCase;
-        this.authenticationUseCase = authenticationUseCase;
-        this.trainingTypeUseCase = trainingTypeUseCase;
-    }
+    private final LoginUseCase loginUseCase;
+    private final RegistrationUseCase registrationUseCase;
+    private final PasswordChangeUseCase passwordChangeUseCase;
+    private final ReactivationUseCase reactivationUseCase;
+    private final LogoutUseCase logoutUseCase;
 
     public ProfileCreationResult<Trainee> createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
     }
 
-    public TraineeProfile updateTrainee(AuthenticationRequest request, String username, TraineeProfileUpdate profile) {
-        return traineeUseCase.update(request, username, profile);
+    public TraineeProfile updateTrainee(AuthenticatedUser user, String username, TraineeProfileUpdate profile) {
+        return traineeUseCase.update(user, username, profile);
     }
 
-    public Optional<TraineeProfile> selectTrainee(AuthenticationRequest request, String username) {
-        return traineeUseCase.select(request, username);
+    public Optional<TraineeProfile> selectTrainee(AuthenticatedUser user, String username) {
+        return traineeUseCase.select(user, username);
     }
 
-    public void deleteTrainee(AuthenticationRequest request, String username) {
-        traineeUseCase.delete(request, username);
+    public void deleteTrainee(AuthenticatedUser user, String username) {
+        traineeUseCase.delete(user, username);
     }
 
     public ProfileCreationResult<Trainer> createTrainer(Trainer trainer) {
         return trainerUseCase.create(trainer);
     }
 
-    public TrainerProfile updateTrainer(AuthenticationRequest request, String username, TrainerProfileUpdate profile) {
-        return trainerUseCase.update(request, username, profile);
+    public TrainerProfile updateTrainer(AuthenticatedUser user, String username, TrainerProfileUpdate profile) {
+        return trainerUseCase.update(user, username, profile);
     }
 
-    public Optional<TrainerProfile> selectTrainer(AuthenticationRequest request, String username) {
-        return trainerUseCase.select(request, username);
+    public Optional<TrainerProfile> selectTrainer(AuthenticatedUser user, String username) {
+        return trainerUseCase.select(user, username);
     }
 
-    public Optional<Training> selectTraining(AuthenticationRequest request, Long trainingId) {
-        return trainingUseCase.select(request, trainingId);
+    public Optional<Training> selectTraining(AuthenticatedUser user, Long trainingId) {
+        return trainingUseCase.select(user, trainingId);
     }
 
-    public Training createTraining(AuthenticationRequest request, TrainingCreationRequest training) {
-        return trainingUseCase.create(request, training);
+    public Training createTraining(AuthenticatedUser user, TrainingCreationRequest training) {
+        return trainingUseCase.create(user, training);
     }
 
-    public AuthenticatedUser authenticate(String username, String password) {
-        return authenticationUseCase.authenticate(username, password);
+    public void activateTrainer(AuthenticatedUser user, String username) {
+        trainerUseCase.activate(user, username);
     }
 
-    public void changePassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changePassword(username, currentPassword, newPassword);
+    public void deactivateTrainer(AuthenticatedUser user, String username) {
+        trainerUseCase.deactivate(user, username);
     }
 
-    public boolean authenticateTrainer(String username, String password) {
-        return authenticationUseCase.authenticateTrainer(username, password);
+    public void activateTrainee(AuthenticatedUser user, String username) {
+        traineeUseCase.activate(user, username);
     }
 
-    public boolean authenticateTrainee(String username, String password) {
-        return authenticationUseCase.authenticateTrainee(username, password);
+    public void deactivateTrainee(AuthenticatedUser user, String username) {
+        traineeUseCase.deactivate(user, username);
     }
 
-    public void changeTrainerPassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changeTrainerPassword(username, currentPassword, newPassword);
+    public List<TrainingSummary> getTraineeTrainings(AuthenticatedUser user, String username, TraineeTrainingCriteria criteria) {
+        return trainingUseCase.getTraineeTrainings(user, username, criteria);
     }
 
-    public void changeTraineePassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changeTraineePassword(username, currentPassword, newPassword);
+    public List<TrainingSummary> getTrainerTrainings(AuthenticatedUser user, String username, TrainerTrainingCriteria criteria) {
+        return trainingUseCase.getTrainerTrainings(user, username, criteria);
     }
 
-    public void activateTrainer(AuthenticationRequest request, String username) {
-        trainerUseCase.activate(request, username);
+    public List<Trainer> getUnassignedTrainers(AuthenticatedUser user, String username) {
+        return traineeUseCase.getUnassignedTrainers(user, username);
     }
 
-    public void deactivateTrainer(AuthenticationRequest request, String username) {
-        trainerUseCase.deactivate(request, username);
+    public List<Trainer> updateTraineeTrainers(AuthenticatedUser user, String username, TrainerAssignmentRequest assignment) {
+        return traineeUseCase.updateTrainers(user, username, assignment);
     }
 
-    public void activateTrainee(AuthenticationRequest request, String username) {
-        traineeUseCase.activate(request, username);
+    public List<TrainingType> getTrainingTypes(AuthenticatedUser user) {
+        return trainingTypeUseCase.getTrainingTypes(user);
     }
 
-    public void deactivateTrainee(AuthenticationRequest request, String username) {
-        traineeUseCase.deactivate(request, username);
+    public AccessToken login(String username, String password) {
+        return loginUseCase.login(username, password);
     }
 
-    public List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, String username, TraineeTrainingCriteria criteria) {
-        return trainingUseCase.getTraineeTrainings(request, username, criteria);
+    public RegistrationResult registerTrainee(Trainee trainee) { return registrationUseCase.registerTrainee(trainee); }
+
+    public RegistrationResult registerTrainer(Trainer trainer) { return registrationUseCase.registerTrainer(trainer); }
+
+    public void changePassword(AuthenticatedUser user, String currentPassword, String newPassword) {
+        passwordChangeUseCase.changePassword(user, currentPassword, newPassword);
     }
 
-    public List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, String username, TrainerTrainingCriteria criteria) {
-        return trainingUseCase.getTrainerTrainings(request, username, criteria);
-    }
+    public void reactivate(String username, String password) { reactivationUseCase.reactivate(username, password); }
 
-    public List<Trainer> getUnassignedTrainers(AuthenticationRequest request, String username) {
-        return traineeUseCase.getUnassignedTrainers(request, username);
-    }
-
-    public List<Trainer> updateTraineeTrainers(AuthenticationRequest request, String username, TrainerAssignmentRequest assignment) {
-        return traineeUseCase.updateTrainers(request, username, assignment);
-    }
-
-    public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
-        return trainingTypeUseCase.getTrainingTypes(request);
-    }
+    public void logout(String tokenId, Instant expiresAt) { logoutUseCase.logout(tokenId, expiresAt); }
 }

@@ -1,12 +1,12 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.port.in.TrainingTypeUseCase;
 import com.epam.training.application.port.out.TrainingTypeDao;
 import com.epam.training.application.security.AuthenticationGuard;
 import com.epam.training.domain.model.TrainingType;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -14,27 +14,17 @@ import java.util.List;
 @Slf4j
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class TrainingTypeService implements TrainingTypeUseCase {
 
-    private TrainingTypeDao trainingTypeDao;
-    private AuthenticationGuard authenticationGuard;
-
-    @Autowired
-    public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao) {
-        this.trainingTypeDao = trainingTypeDao;
-    }
-
-    @Autowired
-    public void setAuthenticationGuard(AuthenticationGuard authenticationGuard) {
-        this.authenticationGuard = authenticationGuard;
-    }
+    private final TrainingTypeDao trainingTypeDao;
+    private final AuthenticationGuard authenticationGuard;
 
     @Override
-    @Transactional(readOnly = true)
-    public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
+    public List<TrainingType> getTrainingTypes(AuthenticatedUser user) {
         log.debug("Training types search requested");
 
-        authenticationGuard.requireUser(request);
+        authenticationGuard.requireUser(user);
 
         List<TrainingType> trainingTypes = trainingTypeDao.findAll();
 

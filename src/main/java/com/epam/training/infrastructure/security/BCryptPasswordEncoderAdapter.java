@@ -1,14 +1,15 @@
 package com.epam.training.infrastructure.security;
 
 import com.epam.training.application.port.out.PasswordEncoder;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class BCryptPasswordEncoderAdapter implements PasswordEncoder {
 
-    private static final int STRENGTH = 12;
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(STRENGTH);
+    private final BCryptPasswordEncoder encoder;
 
     @Override
     public String encode(String rawPassword) {

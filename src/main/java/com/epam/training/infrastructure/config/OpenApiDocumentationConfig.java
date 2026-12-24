@@ -81,7 +81,7 @@ public class OpenApiDocumentationConfig {
 
         ApiResponse unauthorized = problemResponse("Invalid or missing credentials");
         unauthorized.addHeaderObject("WWW-Authenticate", new Header()
-                .description("HTTP Basic authentication challenge")
+                .description("HTTP Bearer authentication challenge")
                 .schema(new StringSchema()));
 
         components.addResponses("Unauthorized", unauthorized);

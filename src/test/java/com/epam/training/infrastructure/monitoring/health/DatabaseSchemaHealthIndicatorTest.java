@@ -27,12 +27,12 @@ class DatabaseSchemaHealthIndicatorTest {
     void shouldReturnUpWhenAllRequiredTablesExist() {
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
                 .thenReturn(List.of("users", "trainers", "trainees",
-                        "trainings", "training_types", "trainee_trainers"));
+                        "trainings", "training_types", "trainee_trainers","login_attempts", "revoked_tokens"));
 
         var health = healthIndicator.health();
 
         assertEquals(Status.UP, health.getStatus());
-        assertEquals(6, health.getDetails().get("requiredTables"));
+        assertEquals(8, health.getDetails().get("requiredTables"));
         assertEquals(List.of(), health.getDetails().get("missingTables"));
     }
 
@@ -40,7 +40,7 @@ class DatabaseSchemaHealthIndicatorTest {
     void shouldReturnUpWhenAdditionalTablesExist() {
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
                 .thenReturn(List.of("users", "trainers", "trainees",
-                        "trainings", "training_types", "trainee_trainers", "audit_logs"));
+                        "trainings", "training_types", "trainee_trainers", "audit_logs","login_attempts", "revoked_tokens"));
 
         assertEquals(Status.UP, healthIndicator.health().getStatus());
     }
@@ -48,13 +48,21 @@ class DatabaseSchemaHealthIndicatorTest {
     @Test
     void shouldReturnDownWhenRequiredTablesAreMissing() {
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
-                .thenReturn(List.of("users", "trainers", "trainees", "training_types"));
+                .thenReturn(List.of(
+                        "users", "trainers", "trainees",
+                        "training_types", "login_attempts", "revoked_tokens"
+                ));
 
         var health = healthIndicator.health();
 
         assertEquals(Status.DOWN, health.getStatus());
-        assertEquals(List.of("trainings", "trainee_trainers"), health.getDetails().get("missingTables"));
-        assertEquals("Incomplete database schema", health.getDetails().get("reason"));
+        assertEquals(8, health.getDetails().get("requiredTables"));
+
+        assertEquals(List.of("trainings", "trainee_trainers"),
+                health.getDetails().get("missingTables"));
+
+        assertEquals("Incomplete database schema",
+                health.getDetails().get("reason"));
     }
 
     @Test
@@ -64,7 +72,7 @@ class DatabaseSchemaHealthIndicatorTest {
         var health = healthIndicator.health();
 
         assertEquals(Status.DOWN, health.getStatus());
-        assertEquals(6, ((List<?>) health.getDetails().get("missingTables")).size());
+        assertEquals(8, ((List<?>) health.getDetails().get("missingTables")).size());
     }
 
     @Test
@@ -76,5 +84,21 @@ class DatabaseSchemaHealthIndicatorTest {
 
         assertEquals(Status.DOWN, health.getStatus());
         assertEquals("Unable to verify database schema", health.getDetails().get("reason"));
+    }
+
+    @Test
+    void shouldReturnDownWhenSecurityTablesAreMissing() {
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
+                .thenReturn(List.of(
+                        "users", "trainers", "trainees", "trainings",
+                        "training_types", "trainee_trainers"
+                ));
+
+        var health = healthIndicator.health();
+
+        assertEquals(Status.DOWN, health.getStatus());
+
+        assertEquals(List.of("login_attempts", "revoked_tokens"),
+                health.getDetails().get("missingTables"));
     }
 }

@@ -11,13 +11,16 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.NoArgsConstructor;
 import lombok.AccessLevel;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Getter @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @ToString
+@DynamicUpdate
 @Entity
 @Table(name = "users")
 public class UserEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
@@ -38,8 +41,13 @@ public class UserEntity {
     @Column(name = "password", length = 255, nullable = false)
     private String password;
 
+    @Setter(AccessLevel.NONE)
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    @Setter(AccessLevel.NONE)
+    @Column(name = "token_version", nullable = false, columnDefinition = "bigint default 0")
+    private long tokenVersion = 0L;
 
     public UserEntity(String firstName, String lastName, String userName, String password, boolean active) {
         this.firstName = firstName;
@@ -47,5 +55,12 @@ public class UserEntity {
         this.userName = userName;
         this.password = password;
         this.active = active;
+    }
+
+    public void setActive(boolean active) {
+        if (this.active == active) return;
+
+        this.active = active;
+        this.tokenVersion++;
     }
 }

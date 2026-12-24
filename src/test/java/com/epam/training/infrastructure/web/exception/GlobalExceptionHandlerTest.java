@@ -31,8 +31,7 @@ class GlobalExceptionHandlerTest {
     @Test void authenticationFailureDoesNotExposeOriginalExceptionMessage() {
         var result=handler.handleAuthentication(new AuthenticationException("SECRET_CREDENTIAL_VALUE"));
         assertEquals(401,result.getStatusCode().value()); assertEquals("Invalid credentials",result.getBody().getDetail());
-        assertTrue(result.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE).startsWith("Basic "));
-    }
+        assertEquals("Bearer", result.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));    }
     @Test void unexpectedErrorsAreGenericAndDoNotLogExceptionMessage() {
         try(var logs=new LogCapture(GlobalExceptionHandler.class.getName())) {
             var problem=handler.handleUnexpectedException(new IllegalStateException("SECRET_INTERNAL_ERROR"));

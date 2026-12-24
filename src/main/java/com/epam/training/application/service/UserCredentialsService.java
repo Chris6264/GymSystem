@@ -4,26 +4,17 @@ import com.epam.training.application.port.out.PasswordEncoder;
 import com.epam.training.application.port.out.UserDao;
 import com.epam.training.domain.model.User;
 import com.epam.training.domain.service.UserCredentialsGenerator;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class UserCredentialsService {
 
-    private UserDao userDao;
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    public void setUserDao(UserDao userDao) {
-        this.userDao = userDao;
-    }
-
-    @Autowired
-    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
-        this.passwordEncoder = passwordEncoder;
-    }
+    private final UserDao userDao;
+    private final PasswordEncoder passwordEncoder;
 
     public String generateCredentials(User user) {
 
@@ -55,13 +46,5 @@ public class UserCredentialsService {
         log.debug("Unique username generated. User ID: {}, collisions: {}", user.getUserId(), counter - 1);
 
         return userName;
-    }
-
-    public void preserveCredentials(User existing, User updated) {
-
-        updated.setUserName(existing.getUserName());
-        updated.setPassword(existing.getPassword());
-
-        log.debug("Existing user credentials preserved. User ID: {}", existing.getUserId());
     }
 }

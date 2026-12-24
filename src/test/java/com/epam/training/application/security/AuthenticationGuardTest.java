@@ -1,208 +1,154 @@
 package com.epam.training.application.security;
 
 import com.epam.training.application.dto.AuthenticatedUser;
-import com.epam.training.application.dto.AuthenticationRequest;
 import com.epam.training.application.exception.AuthenticationException;
 import com.epam.training.application.exception.AuthorizationException;
-import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.domain.model.UserRole;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class AuthenticationGuardTest {
 
-    @Mock AuthenticationUseCase authenticationUseCase;
-    @InjectMocks AuthenticationGuard guard;
+    private final AuthenticationGuard guard = new AuthenticationGuard();
+    private final String username = "Test.User";
 
-    private final AuthenticationRequest request = new AuthenticationRequest("Test.User", "TestPass123");
-
-    private AuthenticatedUser authenticateAs(UserRole role, boolean active) {
-        var user = new AuthenticatedUser(1L, request.username(), role, active);
-        when(authenticationUseCase.authenticate(request.username(), request.password())).thenReturn(user);
-        return user;
-    }
-
-    private AuthenticatedUser authenticateForReactivationAs(UserRole role, boolean active) {
-        var user = new AuthenticatedUser(1L, request.username(), role, active);
-        when(authenticationUseCase.authenticateForReactivation(request.username(), request.password())).thenReturn(user);
-        return user;
+    private AuthenticatedUser user(UserRole role, boolean active) {
+        return new AuthenticatedUser(1L, username, role, active);
     }
 
     @Test
-    void acceptsTrainerAndAuthenticatesOnlyOnce() {
-        assertSame(authenticateAs(UserRole.TRAINER, true), guard.requireTrainer(request, request.username()));
+    void acceptsTrainer() {
+        var user = user(UserRole.TRAINER, true);
+        assertSame(user, guard.requireTrainer(user));
+        assertSame(user, guard.requireTrainer(user, username));
+    }
 
-        verify(authenticationUseCase).authenticate(request.username(), request.password());
-        verifyNoMoreInteractions(authenticationUseCase);
+    @Test
+    void acceptsTrainee() {
+        var user = user(UserRole.TRAINEE, true);
+        assertSame(user, guard.requireTrainee(user));
+        assertSame(user, guard.requireTrainee(user, username));
     }
 
     @Test
     void acceptsInactiveTraineeForReactivation() {
-        var user = authenticateForReactivationAs(UserRole.TRAINEE, false);
-
-        assertSame(user, guard.requireTraineeForReactivation(request, request.username()));
-        assertFalse(user.active());
-
-        verify(authenticationUseCase).authenticateForReactivation(request.username(), request.password());
-        verifyNoMoreInteractions(authenticationUseCase);
+        var user = user(UserRole.TRAINEE, false);
+        assertSame(user, guard.requireTraineeForReactivation(user, username));
     }
 
     @Test
     void acceptsInactiveTrainerForReactivation() {
-        var user = authenticateForReactivationAs(UserRole.TRAINER, false);
-
-        assertSame(user, guard.requireTrainerForReactivation(request, request.username()));
-        assertFalse(user.active());
-
-        verify(authenticationUseCase).authenticateForReactivation(request.username(), request.password());
-        verifyNoMoreInteractions(authenticationUseCase);
+        var user = user(UserRole.TRAINER, false);
+        assertSame(user, guard.requireTrainerForReactivation(user, username));
     }
 
     @Test
     void acceptsActiveTrainerForReactivation() {
-        var user = authenticateForReactivationAs(UserRole.TRAINER, true);
-
-        assertSame(user, guard.requireTrainerForReactivation(request, request.username()));
+        var user = user(UserRole.TRAINER, true);
+        assertSame(user, guard.requireTrainerForReactivation(user, username));
     }
 
     @Test
     void acceptsActiveTraineeForReactivation() {
-        var user = authenticateForReactivationAs(UserRole.TRAINEE, true);
-
-        assertSame(user, guard.requireTraineeForReactivation(request, request.username()));
+        var user = user(UserRole.TRAINEE, true);
+        assertSame(user, guard.requireTraineeForReactivation(user, username));
     }
 
     @Test
     void genericGuardAcceptsTrainer() {
-        assertSame(authenticateAs(UserRole.TRAINER, true), guard.requireUser(request));
+        var user = user(UserRole.TRAINER, true);
+        assertSame(user, guard.requireUser(user));
     }
 
     @Test
     void genericGuardAcceptsTrainee() {
-        assertSame(authenticateAs(UserRole.TRAINEE, true), guard.requireUser(request));
+        var user = user(UserRole.TRAINEE, true);
+        assertSame(user, guard.requireUser(user));
     }
 
     @Test
     void genericGuardRejectsInactiveUser() {
-        when(authenticationUseCase.authenticate(request.username(), request.password()))
-                .thenThrow(new AuthenticationException("Invalid credentials"));
-
-        assertThrows(AuthenticationException.class, () -> guard.requireUser(request));
+        assertThrows(AuthenticationException.class, () -> guard.requireUser(user(UserRole.TRAINEE, false)));
     }
 
     @Test
     void inactiveTraineeCannotAccessRegularOperations() {
-        when(authenticationUseCase.authenticate(request.username(), request.password()))
-                .thenThrow(new AuthenticationException("Invalid credentials"));
-
-        assertThrows(AuthenticationException.class, () -> guard.requireTrainee(request, request.username()));
-
-        verify(authenticationUseCase, never()).authenticateForReactivation(anyString(), anyString());
+        var user = user(UserRole.TRAINEE, false);
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainee(user, username));
     }
 
     @Test
     void inactiveTrainerCannotAccessRegularOperations() {
-        when(authenticationUseCase.authenticate(request.username(), request.password()))
-                .thenThrow(new AuthenticationException("Invalid credentials"));
-
-        assertThrows(AuthenticationException.class, () -> guard.requireTrainer(request, request.username()));
-
-        verify(authenticationUseCase, never()).authenticateForReactivation(anyString(), anyString());
+        var user = user(UserRole.TRAINER, false);
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainer(user, username));
     }
 
     @Test
     void rejectsTrainerAccessForTrainee() {
-        authenticateAs(UserRole.TRAINEE, true);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainer(request));
+        var user = user(UserRole.TRAINEE, true);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainer(user));
     }
 
     @Test
     void rejectsTraineeAccessForTrainer() {
-        authenticateAs(UserRole.TRAINER, true);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainee(request));
+        var user = user(UserRole.TRAINER, true);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainee(user));
     }
 
     @Test
     void trainerCannotAccessAnotherProfile() {
-        authenticateAs(UserRole.TRAINER, true);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainer(request, "Other.User"));
+        var user = user(UserRole.TRAINER, true);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainer(user, "Other.User"));
     }
 
     @Test
     void traineeCannotAccessAnotherProfile() {
-        authenticateAs(UserRole.TRAINEE, true);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainee(request, "Other.User"));
+        var user = user(UserRole.TRAINEE, true);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainee(user, "Other.User"));
     }
 
     @Test
     void trainerCannotReactivateAnotherProfile() {
-        authenticateForReactivationAs(UserRole.TRAINER, false);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainerForReactivation(request, "Other.User"));
+        var user = user(UserRole.TRAINER, false);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainerForReactivation(user, "Other.User"));
     }
 
     @Test
     void traineeCannotReactivateAnotherProfile() {
-        authenticateForReactivationAs(UserRole.TRAINEE, false);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTraineeForReactivation(request, "Other.User"));
+        var user = user(UserRole.TRAINEE, false);
+        assertThrows(AuthorizationException.class, () -> guard.requireTraineeForReactivation(user, "Other.User"));
     }
 
     @Test
     void traineeCannotReactivateAsTrainer() {
-        authenticateForReactivationAs(UserRole.TRAINEE, false);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTrainerForReactivation(request, request.username()));
+        var user = user(UserRole.TRAINEE, false);
+        assertThrows(AuthorizationException.class, () -> guard.requireTrainerForReactivation(user, username));
     }
 
     @Test
     void trainerCannotReactivateAsTrainee() {
-        authenticateForReactivationAs(UserRole.TRAINER, false);
-
-        assertThrows(AuthorizationException.class, () -> guard.requireTraineeForReactivation(request, request.username()));
+        var user = user(UserRole.TRAINER, false);
+        assertThrows(AuthorizationException.class, () -> guard.requireTraineeForReactivation(user, username));
     }
 
     @Test
-    void badCredentialsFailBeforeOwnershipCheck() {
-        when(authenticationUseCase.authenticate(request.username(), request.password()))
-                .thenThrow(new AuthenticationException("Invalid credentials"));
-
-        assertThrows(AuthenticationException.class, () -> guard.requireTrainer(request, "Other.User"));
+    void inactiveUserRejectedBeforeOwnershipCheck() {
+        var user = user(UserRole.TRAINER, false);
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainer(user, "Other.User"));
     }
 
     @Test
-    void reactivationRejectsInvalidCredentials() {
-        when(authenticationUseCase.authenticateForReactivation(request.username(), request.password()))
-                .thenThrow(new AuthenticationException("Invalid credentials"));
-
-        assertThrows(AuthenticationException.class, () -> guard.requireTrainerForReactivation(request, request.username()));
-        assertThrows(AuthenticationException.class, () -> guard.requireTraineeForReactivation(request, request.username()));
-    }
-
-    @Test
-    void nullCredentialsRejectedBeforeLookup() {
+    void nullUserRejected() {
         assertThrows(AuthenticationException.class, () -> guard.requireUser(null));
         assertThrows(AuthenticationException.class, () -> guard.requireTrainer(null));
         assertThrows(AuthenticationException.class, () -> guard.requireTrainee(null));
-
-        verifyNoInteractions(authenticationUseCase);
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainer(null, username));
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainee(null, username));
     }
 
     @Test
-    void reactivationRejectsNullCredentialsBeforeLookup() {
-        assertThrows(AuthenticationException.class, () -> guard.requireTrainerForReactivation(null, request.username()));
-        assertThrows(AuthenticationException.class, () -> guard.requireTraineeForReactivation(null, request.username()));
-
-        verifyNoInteractions(authenticationUseCase);
+    void reactivationRejectsNullUser() {
+        assertThrows(AuthenticationException.class, () -> guard.requireTrainerForReactivation(null, username));
+        assertThrows(AuthenticationException.class, () -> guard.requireTraineeForReactivation(null, username));
     }
 }
