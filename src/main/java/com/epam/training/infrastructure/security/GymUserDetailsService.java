@@ -32,22 +32,27 @@ public class GymUserDetailsService implements UserDetailsService {
     }
 
     private UserDetails loadUser(String username, boolean allowInactive) {
-        UserCredentials user = userDao.selectByUsername(username).orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        UserCredentials user = userDao.selectByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         UserRole role = resolveRole(user.userName());
 
-        AuthenticatedUser authenticatedUser = new AuthenticatedUser(user.userId(), user.userName(), role, user.active());
+        AuthenticatedUser authenticatedUser = new AuthenticatedUser(
+                user.userId(),
+                user.userName(),
+                role,
+                user.active(),
+                user.tokenVersion()
+        );
 
         return new GymPrincipal(authenticatedUser, user.password(), allowInactive || user.active());
     }
 
     private UserRole resolveRole(String username) {
-
         boolean trainer = trainerDao.existsByUsername(username);
         boolean trainee = traineeDao.existsByUsername(username);
 
         if (trainer && !trainee) return UserRole.TRAINER;
-
         if (trainee && !trainer) return UserRole.TRAINEE;
 
         throw new IllegalStateException("User must have exactly one role");

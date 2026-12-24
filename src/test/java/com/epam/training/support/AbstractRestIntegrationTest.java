@@ -15,7 +15,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,22 +34,33 @@ public abstract class AbstractRestIntegrationTest extends AbstractJpaIntegration
 
     protected final ObjectMapper json = new ObjectMapper();
 
-    public record Credentials(String username, String password) {
+    public record Credentials(String username, String password, String accessToken) {
+
+        public Credentials(String username, String password) {
+            this(username, password, null);
+        }
 
         public String authorization() {
-            return "Basic " + Base64.getEncoder().encodeToString(
-                    (username + ":" + password).getBytes(StandardCharsets.UTF_8));
+            if (accessToken == null || accessToken.isBlank())
+                throw new IllegalStateException("Credentials do not contain an access token");
+
+            return "Bearer " + accessToken;
         }
 
         @Override
         public String toString() {
-            return "Credentials[username=" + username + ", password=REDACTED]";
+            return "Credentials[username=" + username + ", password=REDACTED, accessToken=REDACTED]";
         }
     }
 
     protected MvcResult call(String method, String path, Credentials credentials,
                              Object payload, int expectedStatus) throws Exception {
-        return callWithHeader(method, path, credentials == null ? null : credentials.authorization(),
+
+        if (credentials != null && credentials.accessToken() == null)
+            credentials = loginCredentials(credentials);
+
+        return callWithHeader(method, path,
+                credentials == null ? null : credentials.authorization(),
                 payload, expectedStatus);
     }
 
@@ -119,13 +129,26 @@ public abstract class AbstractRestIntegrationTest extends AbstractJpaIntegration
     protected Credentials registration(MvcResult result) throws Exception {
         var data = body(result);
 
-        assertEquals(2, data.size());
+        assertEquals(5, data.size());
+
         assertTrue(data.hasNonNull("username"));
         assertTrue(data.hasNonNull("password"));
+        assertTrue(data.hasNonNull("accessToken"));
+        assertTrue(data.hasNonNull("tokenType"));
+        assertTrue(data.hasNonNull("expiresIn"));
+
         assertEquals(10, data.path("password").asText().length());
+        assertFalse(data.path("accessToken").asText().isBlank());
+        assertEquals("Bearer", data.path("tokenType").asText());
+        assertTrue(data.path("expiresIn").asLong() > 0);
+
         assertEquals("no-store", result.getResponse().getHeader("Cache-Control"));
 
-        return new Credentials(data.path("username").asText(), data.path("password").asText());
+        return new Credentials(
+                data.path("username").asText(),
+                data.path("password").asText(),
+                data.path("accessToken").asText()
+        );
     }
 
     protected String trainee(Credentials credentials) {
@@ -148,6 +171,25 @@ public abstract class AbstractRestIntegrationTest extends AbstractJpaIntegration
                 "trainingName", name,
                 "trainingDate", date,
                 "trainingDuration", minutes
+        );
+    }
+
+    protected Credentials loginCredentials(Credentials credentials) throws Exception {
+        var response = callWithHeader("POST", "/api/auth/login", null, Map.of(
+                "username", credentials.username(),
+                "password", credentials.password()
+        ), 200);
+
+        var data = body(response);
+
+        assertTrue(data.hasNonNull("accessToken"));
+        assertFalse(data.path("accessToken").asText().isBlank());
+        assertEquals("Bearer", data.path("tokenType").asText());
+
+        return new Credentials(
+                credentials.username(),
+                credentials.password(),
+                data.path("accessToken").asText()
         );
     }
 }

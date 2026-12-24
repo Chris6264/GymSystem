@@ -23,7 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @RequestMapping("/api/training-types")
 @Tag(name = "Training Types", description = "Read-only training type catalog")
-@SecurityRequirement(name = "basicAuth")
+@SecurityRequirement(name = "bearerAuth")
 @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
 public class TrainingTypeController {
 

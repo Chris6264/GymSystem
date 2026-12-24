@@ -29,6 +29,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,18 +57,19 @@ public class TraineeController {
     private final RegistrationWebMapper registrationWebMapper;
     private final TrainingWebMapper trainingWebMapper;
 
-    @Operation(summary = "Register trainee", description = "Creates a trainee profile and generates unique credentials.")
+    @Operation(summary = "Register trainee", description = "Creates a trainee profile, generates unique credentials and issues a JWT access token.")
     @ApiResponse(responseCode = "200", description = "Trainee registered successfully")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TraineeRegistrationRequest request) {
         Trainee trainee = traineeWebMapper.toDomain(request);
-        ProfileCreationResult<Trainee> result = gymFacade.createTrainee(trainee);
+        RegistrationResult result = gymFacade.registerTrainee(trainee);
+
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(registrationWebMapper.toResponse(result));
     }
 
     @Operation(summary = "Get trainee profile", description = "Returns the authenticated trainee's profile and assigned trainers.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Trainee profile retrieved successfully")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
@@ -79,7 +81,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Update trainee profile", description = "Updates personal information and active status. The username cannot be modified.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Trainee profile updated successfully")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
@@ -92,7 +94,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Delete trainee profile", description = "Permanently deletes the trainee, associated user account, training sessions and trainer assignments. Assigned trainer profiles are preserved.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Trainee profile deleted successfully", content = @Content)
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
@@ -104,7 +106,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Change trainee status", description = "Activates or deactivates a trainee profile. Repeating the current status results in a conflict.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Trainee status updated successfully", content = @Content)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
@@ -120,7 +122,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Get unassigned trainers", description = "Returns active trainers that are not currently assigned to the authenticated trainee.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Available trainers retrieved successfully")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
@@ -132,7 +134,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Update trainee trainers", description = "Replaces the trainee's assigned trainer list. An empty list removes all current assignments.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Trainer assignments updated successfully")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
@@ -146,7 +148,7 @@ public class TraineeController {
     }
 
     @Operation(summary = "Get trainee trainings", description = "Returns the authenticated trainee's training sessions with optional search filters.")
-    @SecurityRequirement(name = "basicAuth")
+    @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Training sessions retrieved successfully")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")

@@ -15,6 +15,7 @@ import java.util.Optional;
 @Repository
 @Transactional
 public class JpaUserDao implements UserDao {
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -22,11 +23,11 @@ public class JpaUserDao implements UserDao {
     @Transactional(readOnly = true)
     public boolean existsByUsername(String username) {
         return !entityManager.createQuery("""
-        SELECT u.userId
-        FROM UserEntity u
-        WHERE u.userName = :username
-        """,Long.class)
-                .setParameter("username",username)
+                SELECT u.userId
+                FROM UserEntity u
+                WHERE u.userName = :username
+                """, Long.class)
+                .setParameter("username", username)
                 .setMaxResults(1)
                 .getResultList()
                 .isEmpty();
@@ -36,11 +37,11 @@ public class JpaUserDao implements UserDao {
     @Transactional(readOnly = true)
     public Optional<UserCredentials> selectByUsername(String username) {
         return entityManager.createQuery("""
-        SELECT u 
-        FROM UserEntity u
-        WHERE u.userName = :username
-        """, UserEntity.class)
-                .setParameter("username",username)
+                SELECT u
+                FROM UserEntity u
+                WHERE u.userName = :username
+                """, UserEntity.class)
+                .setParameter("username", username)
                 .getResultList()
                 .stream()
                 .findFirst()
@@ -48,38 +49,64 @@ public class JpaUserDao implements UserDao {
     }
 
     @Override
-    public void updatePassword(Long userId, String encodedPassword) {
-        UserEntity  user = entityManager.find(UserEntity.class,userId);
+    public boolean updatePasswordIfCurrent(Long userId, long tokenVersion, String currentEncodedPassword, String newEncodedPassword) {
+        int updatedRows = entityManager.createQuery("""
+                UPDATE UserEntity u
+                SET u.password = :newPassword,
+                    u.tokenVersion = u.tokenVersion + 1
+                WHERE u.userId = :userId
+                AND u.password = :currentPassword
+                AND u.tokenVersion = :tokenVersion
+                AND u.active = true
+                """)
+                .setParameter("userId", userId)
+                .setParameter("tokenVersion", tokenVersion)
+                .setParameter("currentPassword", currentEncodedPassword)
+                .setParameter("newPassword", newEncodedPassword)
+                .executeUpdate();
 
-        if(user == null){
-            log.warn("Cannot update password. User ID: {} not found", userId);
-            throw new ResourceNotFoundException("User not found");
-        }
-
-        user.setPassword(encodedPassword);
-
-        log.debug("Password updated in persistence context. User ID: {}", userId);
+        return updatedRows == 1;
     }
 
     @Override
     public boolean updateActiveStatus(Long userId, boolean active) {
-            int updatedRows = entityManager.createQuery("""
-            UPDATE UserEntity u
-            SET u.active = :active
-            WHERE u.userId = :userId
-            AND u.active <> :active
-            """)
-                    .setParameter("active",active)
-                    .setParameter("userId",userId)
-                    .executeUpdate();
+        int updatedRows = entityManager.createQuery("""
+                UPDATE UserEntity u
+                SET u.active = :active,
+                    u.tokenVersion = u.tokenVersion + 1
+                WHERE u.userId = :userId
+                AND u.active <> :active
+                """)
+                .setParameter("active", active)
+                .setParameter("userId", userId)
+                .executeUpdate();
 
-            return updatedRows == 1;
+        return updatedRows == 1;
     }
 
-    private UserCredentials toCredentials(UserEntity entity){
-        return new UserCredentials(entity.getUserId(),
+    @Override
+    public boolean reactivateIfCurrent(Long userId, long tokenVersion) {
+        int updatedRows = entityManager.createQuery("""
+            UPDATE UserEntity u
+            SET u.active = true,
+                u.tokenVersion = u.tokenVersion + 1
+            WHERE u.userId = :userId
+            AND u.tokenVersion = :tokenVersion
+            AND u.active = false
+            """)
+                .setParameter("userId", userId)
+                .setParameter("tokenVersion", tokenVersion)
+                .executeUpdate();
+
+        return updatedRows == 1;
+    }
+    private UserCredentials toCredentials(UserEntity entity) {
+        return new UserCredentials(
+                entity.getUserId(),
                 entity.getUserName(),
                 entity.getPassword(),
-                entity.isActive());
+                entity.isActive(),
+                entity.getTokenVersion()
+        );
     }
 }

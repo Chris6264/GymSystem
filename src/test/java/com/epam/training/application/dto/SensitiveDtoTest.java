@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 class SensitiveDtoTest {
-    @Test void authenticationRequestDoesNotLogPassword() { assertFalse(new AuthenticationRequest("John.Smith","secret-raw").toString().contains("secret-raw")); }
     @Test void credentialsDoNotLogHash() { assertFalse(new UserCredentials(1L,"John.Smith","secret-hash",true).toString().contains("secret-hash")); }
     @Test void profileCreationDoesNotLogInitialPassword() { assertFalse(new ProfileCreationResult<>(TestData.trainee(),"secret-initial").toString().contains("secret-initial")); }
     @Test void assignmentsDefensivelyCopyInput() { Set<String> input=new HashSet<>(Set.of("Jane.Smith")); var request=new TrainerAssignmentRequest(input); input.clear(); assertEquals(Set.of("Jane.Smith"),request.trainerUsernames()); assertThrows(UnsupportedOperationException.class,()->request.trainerUsernames().clear()); }

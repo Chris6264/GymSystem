@@ -17,7 +17,7 @@ class RestCatalogAndProtocolIntegrationTest extends AbstractRestIntegrationTest 
         var p="/api/trainees/Test.User"; var t="/api/trainers/Test.Coach";
         record Endpoint(String method,String path,Object body) {}
         var update=Map.of("firstName","Test","lastName","User","isActive",true);
-        for(var endpoint:List.of(new Endpoint("GET","/api/auth/login",null),new Endpoint("PUT","/api/auth/password",Map.of("newPassword","NewPass123")),
+        for(var endpoint:List.of(new Endpoint("GET","/api/auth/login",null),new Endpoint("PUT", "/api/auth/password", Map.of("currentPassword", "CurrentPass123", "newPassword", "NewPass123")),
                 new Endpoint("GET",p,null),new Endpoint("PUT",p,update),new Endpoint("DELETE",p,null),new Endpoint("PATCH",p+"/status",Map.of("isActive",false)),
                 new Endpoint("GET",p+"/unassigned-trainers",null),new Endpoint("PUT",p+"/trainers",Map.of("trainers",List.of())),new Endpoint("GET",p+"/trainings",null),
                 new Endpoint("GET",t,null),new Endpoint("PUT",t,update),new Endpoint("PATCH",t+"/status",Map.of("isActive",false)),new Endpoint("GET",t+"/trainings",null),

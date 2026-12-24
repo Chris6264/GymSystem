@@ -3,14 +3,16 @@ package com.epam.training.infrastructure.web;
 import com.epam.training.application.port.out.UserDao;
 import com.epam.training.support.AbstractRestIntegrationTest;
 import org.junit.jupiter.api.Test;
-import java.util.Map;
-import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.test.web.servlet.MvcResult;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
@@ -28,10 +30,37 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
                 """, Integer.class, userId(credentials));
     }
 
+    private OffsetDateTime lockedUntil(Credentials credentials) {
+        return jdbcTemplate.queryForObject("""
+                SELECT locked_until FROM public.login_attempts
+                WHERE user_id = ?
+                """, OffsetDateTime.class, userId(credentials));
+    }
+
+    private MvcResult login(Credentials credentials, int expectedStatus) throws Exception {
+        return call("POST", "/api/auth/login", null, Map.of(
+                "username", credentials.username(),
+                "password", credentials.password()
+        ), expectedStatus);
+    }
+
+    private MvcResult reactivate(Credentials credentials, int expectedStatus) throws Exception {
+        return call("POST", "/api/auth/reactivate", null, Map.of(
+                "username", credentials.username(),
+                "password", credentials.password()
+        ), expectedStatus);
+    }
+
     private void failedLogin(Credentials credentials) throws Exception {
         var invalid = new Credentials(credentials.username(), "IncorrectPassword");
 
-        problem(call("GET", "/api/auth/login", invalid, null, 401), 401);
+        problem(login(invalid, 401), 401);
+    }
+
+    private void failedReactivation(Credentials credentials) throws Exception {
+        var invalid = new Credentials(credentials.username(), "IncorrectPassword");
+
+        problem(reactivate(invalid, 401), 401);
     }
 
     private void expireLock(Credentials credentials) {
@@ -52,15 +81,27 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
         failedLogin(user);
         assertEquals(2, failedAttempts(user));
 
+        var before = OffsetDateTime.now();
+
         failedLogin(user);
         assertEquals(3, failedAttempts(user));
 
-        problem(call("GET", "/api/auth/login", user, null, 401), 401);
+        var after = OffsetDateTime.now();
+        var expiration = lockedUntil(user);
+
+        assertNotNull(expiration);
+
+        assertFalse(expiration.isBefore(before.plusMinutes(5).minusSeconds(1)));
+        assertFalse(expiration.isAfter(after.plusMinutes(5).plusSeconds(1)));
+
+        problem(login(user, 401), 401);
     }
 
     @Test
     void shouldRejectAccessToProtectedResourcesWhenLocked() throws Exception {
         var user = registerTrainee("John", "Smith");
+
+        call("GET", trainee(user), user, null, 200);
 
         for (int i = 0; i < 3; i++) failedLogin(user);
 
@@ -77,9 +118,11 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         assertEquals(2, failedAttempts(user));
 
-        noBody(call("GET", "/api/auth/login", user, null, 200));
+        var authenticated = loginCredentials(user);
 
         assertEquals(0L, count("login_attempts"));
+
+        call("GET", trainee(authenticated), authenticated, null, 200);
 
         failedLogin(user);
 
@@ -92,13 +135,15 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         for (int i = 0; i < 3; i++) failedLogin(user);
 
-        problem(call("GET", "/api/auth/login", user, null, 401), 401);
+        problem(login(user, 401), 401);
 
         expireLock(user);
 
-        noBody(call("GET", "/api/auth/login", user, null, 200));
+        var authenticated = loginCredentials(user);
 
         assertEquals(0L, count("login_attempts"));
+
+        call("GET", trainer(authenticated), authenticated, null, 200);
     }
 
     @Test
@@ -124,6 +169,10 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
         failedLogin(user);
 
         assertEquals(3, failedAttempts(user));
+
+        problem(login(user, 401), 401);
+
+        assertEquals(3, failedAttempts(user));
     }
 
     @Test
@@ -133,9 +182,13 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         for (int i = 0; i < 3; i++) failedLogin(trainee);
 
-        problem(call("GET", "/api/auth/login", trainee, null, 401), 401);
+        problem(login(trainee, 401), 401);
 
-        noBody(call("GET", "/api/auth/login", trainer, null, 200));
+        var authenticated = loginCredentials(trainer);
+
+        call("GET", trainer(authenticated), authenticated, null, 200);
+
+        assertEquals(3, failedAttempts(trainee));
     }
 
     @Test
@@ -144,24 +197,33 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         for (int i = 0; i < 3; i++) failedLogin(user);
 
-        problem(call("PATCH", trainee(user) + "/status", user, Map.of("isActive", false), 401), 401);
+        problem(call("PATCH", trainee(user) + "/status", user,
+                Map.of("isActive", false), 401), 401);
 
-        assertTrue(context.getBean(UserDao.class).selectByUsername(user.username()).orElseThrow().active());
+        var stored = context.getBean(UserDao.class)
+                .selectByUsername(user.username())
+                .orElseThrow();
+
+        assertTrue(stored.active());
     }
 
     @Test
-    void shouldShareFailedAttemptsBetweenSecurityFilterChains() throws Exception {
+    void shouldShareFailedAttemptsBetweenLoginAndReactivation() throws Exception {
         var user = registerTrainer("Jane", "Smith", 1L);
-        var invalid = new Credentials(user.username(), "IncorrectPassword");
 
         failedLogin(user);
         failedLogin(user);
 
-        problem(call("PATCH", trainer(user) + "/status", invalid, Map.of("isActive", false), 401), 401);
+        assertEquals(2, failedAttempts(user));
+
+        failedReactivation(user);
 
         assertEquals(3, failedAttempts(user));
 
-        problem(call("GET", "/api/auth/login", user, null, 401), 401);
+        problem(login(user, 401), 401);
+        problem(reactivate(user, 401), 401);
+
+        assertEquals(3, failedAttempts(user));
     }
 
     @Test
@@ -169,6 +231,7 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
         var unknown = new Credentials("Unknown.User", "IncorrectPassword");
 
         for (int i = 0; i < 3; i++) failedLogin(unknown);
+        for (int i = 0; i < 3; i++) failedReactivation(unknown);
 
         assertEquals(0L, count("login_attempts"));
     }
@@ -201,7 +264,7 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         assertEquals(3, failedAttempts(user));
 
-        problem(call("GET", "/api/auth/login", user, null, 401), 401);
+        problem(login(user, 401), 401);
     }
 
     @Test
@@ -210,17 +273,13 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
 
         for (int i = 0; i < 3; i++) failedLogin(user);
 
-        String query = """
-            SELECT locked_until FROM public.login_attempts
-            WHERE user_id = ?
-            """;
-
-        var before = jdbcTemplate.queryForObject(query, OffsetDateTime.class, userId(user));
+        var before = lockedUntil(user);
 
         failedLogin(user);
         failedLogin(user);
+        failedReactivation(user);
 
-        var after = jdbcTemplate.queryForObject(query, OffsetDateTime.class, userId(user));
+        var after = lockedUntil(user);
 
         assertNotNull(before);
         assertEquals(before, after);
@@ -230,19 +289,40 @@ class BruteForceProtectionIntegrationTest extends AbstractRestIntegrationTest {
     @Test
     void shouldPreventLockedInactiveUserFromReactivatingAccount() throws Exception {
         var user = registerTrainee("John", "Smith");
+        var users = context.getBean(UserDao.class);
 
-        call("PATCH", trainee(user) + "/status", user, Map.of("isActive", false), 200);
+        noBody(call("PATCH", trainee(user) + "/status", user,
+                Map.of("isActive", false), 200));
 
-        var invalid = new Credentials(user.username(), "IncorrectPassword");
+        var deactivated = users.selectByUsername(user.username()).orElseThrow();
 
-        for (int i = 0; i < 3; i++) {
-            problem(call("PATCH", trainee(user) + "/status", invalid, Map.of("isActive", true), 401), 401);
-        }
+        assertFalse(deactivated.active());
+
+        for (int i = 0; i < 3; i++) failedReactivation(user);
 
         assertEquals(3, failedAttempts(user));
 
-        problem(call("PATCH", trainee(user) + "/status", user, Map.of("isActive", true), 401), 401);
+        problem(reactivate(user, 401), 401);
 
-        assertFalse(context.getBean(UserDao.class).selectByUsername(user.username()).orElseThrow().active());
+        var locked = users.selectByUsername(user.username()).orElseThrow();
+
+        assertFalse(locked.active());
+        assertEquals(deactivated.tokenVersion(), locked.tokenVersion());
+
+        expireLock(user);
+
+        noBody(reactivate(user, 200));
+
+        var reactivated = users.selectByUsername(user.username()).orElseThrow();
+
+        assertTrue(reactivated.active());
+        assertEquals(deactivated.tokenVersion() + 1, reactivated.tokenVersion());
+        assertEquals(0L, count("login_attempts"));
+
+        problem(call("GET", trainee(user), user, null, 401), 401);
+
+        var authenticated = loginCredentials(user);
+
+        call("GET", trainee(authenticated), authenticated, null, 200);
     }
 }

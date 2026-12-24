@@ -6,26 +6,23 @@ import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Training;
 import com.epam.training.domain.model.TrainingType;
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 
 @Component
+@AllArgsConstructor
 public class GymFacade {
 
     private final TraineeUseCase traineeUseCase;
     private final TrainerUseCase trainerUseCase;
     private final TrainingUseCase trainingUseCase;
-    private final AuthenticationUseCase authenticationUseCase;
     private final TrainingTypeUseCase trainingTypeUseCase;
-
-    public GymFacade(TraineeUseCase traineeUseCase, TrainerUseCase trainerUseCase, TrainingUseCase trainingUseCase, AuthenticationUseCase authenticationUseCase, TrainingTypeUseCase trainingTypeUseCase) {
-        this.traineeUseCase = traineeUseCase;
-        this.trainerUseCase = trainerUseCase;
-        this.trainingUseCase = trainingUseCase;
-        this.authenticationUseCase = authenticationUseCase;
-        this.trainingTypeUseCase = trainingTypeUseCase;
-    }
+    private final LoginUseCase loginUseCase;
+    private final RegistrationUseCase registrationUseCase;
+    private final PasswordChangeUseCase passwordChangeUseCase;
+    private final ReactivationUseCase reactivationUseCase;
 
     public ProfileCreationResult<Trainee> createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
@@ -63,30 +60,6 @@ public class GymFacade {
         return trainingUseCase.create(user, training);
     }
 
-    public AuthenticatedUser authenticate(String username, String password) {
-        return authenticationUseCase.authenticate(username, password);
-    }
-
-    public void changePassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changePassword(username, currentPassword, newPassword);
-    }
-
-    public boolean authenticateTrainer(String username, String password) {
-        return authenticationUseCase.authenticateTrainer(username, password);
-    }
-
-    public boolean authenticateTrainee(String username, String password) {
-        return authenticationUseCase.authenticateTrainee(username, password);
-    }
-
-    public void changeTrainerPassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changeTrainerPassword(username, currentPassword, newPassword);
-    }
-
-    public void changeTraineePassword(String username, String currentPassword, String newPassword) {
-        authenticationUseCase.changeTraineePassword(username, currentPassword, newPassword);
-    }
-
     public void activateTrainer(AuthenticatedUser user, String username) {
         trainerUseCase.activate(user, username);
     }
@@ -122,4 +95,18 @@ public class GymFacade {
     public List<TrainingType> getTrainingTypes(AuthenticatedUser user) {
         return trainingTypeUseCase.getTrainingTypes(user);
     }
+
+    public AccessToken login(String username, String password) {
+        return loginUseCase.login(username, password);
+    }
+
+    public RegistrationResult registerTrainee(Trainee trainee) { return registrationUseCase.registerTrainee(trainee); }
+
+    public RegistrationResult registerTrainer(Trainer trainer) { return registrationUseCase.registerTrainer(trainer); }
+
+    public void changePassword(AuthenticatedUser user, String currentPassword, String newPassword) {
+        passwordChangeUseCase.changePassword(user, currentPassword, newPassword);
+    }
+
+    public void reactivate(String username, String password) { reactivationUseCase.reactivate(username, password); }
 }

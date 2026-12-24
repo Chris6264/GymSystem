@@ -9,6 +9,7 @@ import com.epam.training.infrastructure.persistence.entity.TrainingTypeEntity;
 import com.epam.training.infrastructure.persistence.mapper.TrainerMapper;
 import com.epam.training.infrastructure.persistence.mapper.TrainingTypeMapper;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
@@ -37,15 +38,16 @@ public class JpaTrainerDao implements TrainerDao {
 
     @Override
     public Trainer update(Trainer trainer) {
+        TrainerEntity entity = entityManager.find(TrainerEntity.class, trainer.getTrainerId());
 
-        TrainerEntity entity = entityManager.find(TrainerEntity.class,trainer.getTrainerId());
-
-        if(entity == null) {
+        if (entity == null) {
             log.warn("Cannot update trainer. ID: {} not found", trainer.getTrainerId());
             throw new ResourceNotFoundException("Trainer not found");
         }
 
-        TrainerMapper.updateEntity(trainer,entity);
+        entityManager.refresh(entity.getUser(), LockModeType.PESSIMISTIC_WRITE);
+
+        TrainerMapper.updateEntity(trainer, entity);
 
         return TrainerMapper.toDomain(entity);
     }
