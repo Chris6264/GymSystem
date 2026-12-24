@@ -6,11 +6,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TrainingUseCase {
-    Training create(AuthenticationRequest request, TrainingCreationRequest training);
+    Training create(AuthenticatedUser user, TrainingCreationRequest training);
 
-    Optional<Training> select(AuthenticationRequest request, Long trainingId);
+    Optional<Training> select(AuthenticatedUser user, Long trainingId);
 
-    List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, String username, TraineeTrainingCriteria criteria);
+    List<TrainingSummary> getTraineeTrainings(AuthenticatedUser user, String username, TraineeTrainingCriteria criteria);
 
-    List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, String username, TrainerTrainingCriteria criteria);
+    List<TrainingSummary> getTrainerTrainings(AuthenticatedUser user, String username, TrainerTrainingCriteria criteria);
 }

@@ -1,6 +1,6 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.dto.ProfileCreationResult;
 import com.epam.training.application.dto.TrainerProfileUpdate;
 import com.epam.training.application.dto.TraineeSummary;
@@ -16,6 +16,7 @@ import com.epam.training.application.security.UserStatusService;
 import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Trainee;
+import com.epam.training.domain.model.UserRole;
 import com.epam.training.support.TestData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +42,7 @@ class TrainerServiceTest {
     @InjectMocks TrainerService service;
 
     private final String username = "Jane.Smith";
-    private final AuthenticationRequest request = new AuthenticationRequest(username, "TestPass123");
+    private final AuthenticatedUser user = new AuthenticatedUser(2L, username, UserRole.TRAINER, true);
     private Trainer entity;
 
     @BeforeEach
@@ -148,7 +149,7 @@ class TrainerServiceTest {
         when(dao.selectByUsername(username)).thenReturn(Optional.of(entity));
         when(traineeDao.findAssignedByTrainerUsername(username)).thenReturn(List.of(summary));
 
-        var profile = service.select(request, username).orElseThrow();
+        var profile = service.select(user, username).orElseThrow();
 
         assertEquals(username, profile.username());
         assertEquals(entity.getFirstName(), profile.firstName());
@@ -161,7 +162,7 @@ class TrainerServiceTest {
         assertEquals(summary.firstName(), profile.trainees().getFirst().firstName());
         assertEquals(summary.lastName(), profile.trainees().getFirst().lastName());
 
-        verify(authenticationGuard).requireTrainer(request, username);
+        verify(authenticationGuard).requireTrainer(user, username);
         verify(dao).selectByUsername(username);
         verify(traineeDao).findAssignedByTrainerUsername(username);
     }
@@ -170,7 +171,7 @@ class TrainerServiceTest {
     void selectMissingReturnsEmpty() {
         when(dao.selectByUsername(username)).thenReturn(Optional.empty());
 
-        assertTrue(service.select(request, username).isEmpty());
+        assertTrue(service.select(user, username).isEmpty());
 
         verifyNoInteractions(traineeDao);
     }
@@ -178,9 +179,9 @@ class TrainerServiceTest {
     @Test
     void selectRejectsUnauthorizedOwnerBeforeDao() {
         doThrow(new AuthorizationException("Forbidden"))
-                .when(authenticationGuard).requireTrainer(request, "Other.User");
+                .when(authenticationGuard).requireTrainer(user, "Other.User");
 
-        assertThrows(AuthorizationException.class, () -> service.select(request, "Other.User"));
+        assertThrows(AuthorizationException.class, () -> service.select(user, "Other.User"));
 
         verifyNoInteractions(dao, traineeDao);
     }
@@ -197,7 +198,7 @@ class TrainerServiceTest {
             return saved;
         });
 
-        var profile = service.update(request, username, update());
+        var profile = service.update(user, username, update());
 
         var captor = ArgumentCaptor.forClass(Trainer.class);
         verify(dao).update(captor.capture());
@@ -226,14 +227,14 @@ class TrainerServiceTest {
     void updateRejectsMissingProfile() {
         when(dao.selectByUsername(username)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> service.update(request, username, update()));
+        assertThrows(ResourceNotFoundException.class, () -> service.update(user, username, update()));
 
         verify(dao, never()).update(any());
     }
 
     @Test
     void updateRejectsNullBody() {
-        assertThrows(ValidationException.class, () -> service.update(request, username, null));
+        assertThrows(ValidationException.class, () -> service.update(user, username, null));
 
         verify(dao, never()).update(any());
     }
@@ -242,7 +243,7 @@ class TrainerServiceTest {
     void updateRejectsNullActive() {
         var invalidUpdate = new TrainerProfileUpdate("Changed", "Name", null);
 
-        assertThrows(ValidationException.class, () -> service.update(request, username, invalidUpdate));
+        assertThrows(ValidationException.class, () -> service.update(user, username, invalidUpdate));
 
         verify(dao, never()).update(any());
     }
@@ -253,17 +254,17 @@ class TrainerServiceTest {
 
         var invalidUpdate = new TrainerProfileUpdate(" ", "Name", true);
 
-        assertThrows(ValidationException.class, () -> service.update(request, username, invalidUpdate));
+        assertThrows(ValidationException.class, () -> service.update(user, username, invalidUpdate));
 
         verify(dao, never()).update(any());
     }
 
     @Test
-    void updateRejectsInvalidCredentialsBeforePersistence() {
+    void updateRejectsUnauthenticatedUserBeforePersistence() {
         doThrow(new AuthenticationException("Invalid credentials"))
-                .when(authenticationGuard).requireTrainer(request, username);
+                .when(authenticationGuard).requireTrainer(user, username);
 
-        assertThrows(AuthenticationException.class, () -> service.update(request, username, update()));
+        assertThrows(AuthenticationException.class, () -> service.update(user, username, update()));
 
         verifyNoInteractions(dao, credentials);
     }
@@ -273,22 +274,22 @@ class TrainerServiceTest {
         when(dao.selectByUsername(username)).thenReturn(Optional.of(entity));
         when(dao.update(any(Trainer.class))).thenThrow(new IllegalStateException("DB failure"));
 
-        assertThrows(IllegalStateException.class, () -> service.update(request, username, update()));
+        assertThrows(IllegalStateException.class, () -> service.update(user, username, update()));
     }
 
     @Test
     void activationDelegatesToStatusService() {
-        service.activate(request, username);
+        service.activate(user, username);
 
-        verify(authenticationGuard).requireTrainerForReactivation(request, username);
+        verify(authenticationGuard).requireTrainerForReactivation(user, username);
         verify(userStatusService).changeStatus(username, true);
     }
 
     @Test
     void deactivationDelegatesToStatusService() {
-        service.deactivate(request, username);
+        service.deactivate(user, username);
 
-        verify(authenticationGuard).requireTrainer(request, username);
+        verify(authenticationGuard).requireTrainer(user, username);
         verify(userStatusService).changeStatus(username, false);
     }
 
@@ -297,15 +298,15 @@ class TrainerServiceTest {
         doThrow(new ConflictException("Already active"))
                 .when(userStatusService).changeStatus(username, true);
 
-        assertThrows(ConflictException.class, () -> service.activate(request, username));
+        assertThrows(ConflictException.class, () -> service.activate(user, username));
     }
 
     @Test
     void statusChangeRequiresOwnership() {
         doThrow(new AuthorizationException("Forbidden"))
-                .when(authenticationGuard).requireTrainer(request, "Other.User");
+                .when(authenticationGuard).requireTrainer(user, "Other.User");
 
-        assertThrows(AuthorizationException.class, () -> service.deactivate(request, "Other.User"));
+        assertThrows(AuthorizationException.class, () -> service.deactivate(user, "Other.User"));
 
         verifyNoInteractions(userStatusService);
     }

@@ -60,12 +60,12 @@ public class TrainingService implements TrainingUseCase {
     }
 
     @Override
-    public Training create(AuthenticationRequest request, TrainingCreationRequest creationRequest) {
+    public Training create(AuthenticatedUser user, TrainingCreationRequest creationRequest) {
         long started = System.nanoTime();
         boolean methodSucceeded = false;
 
         try {
-            Training result = createTraining(request,creationRequest);
+            Training result = createTraining(user, creationRequest);
             methodSucceeded = true;
             return result;
         } finally {
@@ -75,14 +75,15 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Training> select(AuthenticationRequest request, Long trainingId) {
+    public Optional<Training> select(AuthenticatedUser user, Long trainingId) {
         log.debug("Training selection requested");
 
-        AuthenticatedUser user = authenticationGuard.requireUser(request);
+        authenticationGuard.requireUser(user);
 
         IdValidationService.validateId(trainingId, "Training ID");
 
-        Optional<Training> result = trainingDao.select(trainingId).filter(training -> belongsToUser(training, user.username()));
+        Optional<Training> result = trainingDao.select(trainingId)
+                .filter(training -> belongsToUser(training, user.username()));
 
         log.debug("Training selection completed. Training ID: {}, found: {}", trainingId, result.isPresent());
 
@@ -91,10 +92,10 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TrainingSummary> getTraineeTrainings(AuthenticationRequest request, String username, TraineeTrainingCriteria criteria) {
+    public List<TrainingSummary> getTraineeTrainings(AuthenticatedUser user, String username, TraineeTrainingCriteria criteria) {
         log.debug("Trainee training search requested");
 
-        authenticationGuard.requireTrainee(request, username);
+        authenticationGuard.requireTrainee(user, username);
 
         TrainingCriteriaValidationService.validate(criteria);
 
@@ -107,10 +108,10 @@ public class TrainingService implements TrainingUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TrainingSummary> getTrainerTrainings(AuthenticationRequest request, String username, TrainerTrainingCriteria criteria) {
+    public List<TrainingSummary> getTrainerTrainings(AuthenticatedUser user, String username, TrainerTrainingCriteria criteria) {
         log.debug("Trainer training search requested");
 
-        authenticationGuard.requireTrainer(request, username);
+        authenticationGuard.requireTrainer(user, username);
 
         TrainingCriteriaValidationService.validate(criteria);
 
@@ -121,10 +122,10 @@ public class TrainingService implements TrainingUseCase {
         return trainings;
     }
 
-    private Training createTraining(AuthenticationRequest request, TrainingCreationRequest creationRequest){
+    private Training createTraining(AuthenticatedUser user, TrainingCreationRequest creationRequest) {
         log.debug("Training creation requested");
 
-        AuthenticatedUser user = authenticationGuard.requireTrainer(request);
+        authenticationGuard.requireTrainer(user);
 
         if (creationRequest == null) throw new ValidationException("Training creation request cannot be null");
 
@@ -137,13 +138,16 @@ public class TrainingService implements TrainingUseCase {
 
         Trainee trainee = traineeDao.selectByUsername(creationRequest.traineeUsername()).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
 
-        Training training = new Training(null, trainee.getTraineeId(), trainer.getTrainerId(), creationRequest.trainingName(), trainer.getSpecialization(), creationRequest.trainingDate(), creationRequest.trainingDuration());
+        Training training = new Training(null, trainee.getTraineeId(), trainer.getTrainerId(),
+                creationRequest.trainingName(), trainer.getSpecialization(),
+                creationRequest.trainingDate(), creationRequest.trainingDuration());
 
         TrainingValidationService.validateForCreation(training);
 
         Training result = trainingDao.create(training);
 
-        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}", result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
+        log.debug("Training created. Training ID: {}, Trainer ID: {}, Trainee ID: {}",
+                result.getTrainingId(), trainer.getTrainerId(), trainee.getTraineeId());
 
         return result;
     }
@@ -153,10 +157,13 @@ public class TrainingService implements TrainingUseCase {
     }
 
     private boolean belongsToUser(Training training, String username) {
-        boolean belongsToTrainer = trainerDao.selectByUsername(username).map(trainer -> Objects.equals(trainer.getTrainerId(), training.getTrainerId())).orElse(false);
+
+        boolean belongsToTrainer = trainerDao.selectByUsername(username)
+                .map(trainer -> Objects.equals(trainer.getTrainerId(), training.getTrainerId())).orElse(false);
 
         if (belongsToTrainer) return true;
 
-        return traineeDao.selectByUsername(username).map(trainee -> Objects.equals(trainee.getTraineeId(), training.getTraineeId())).orElse(false);
+        return traineeDao.selectByUsername(username)
+                .map(trainee -> Objects.equals(trainee.getTraineeId(), training.getTraineeId())).orElse(false);
     }
 }

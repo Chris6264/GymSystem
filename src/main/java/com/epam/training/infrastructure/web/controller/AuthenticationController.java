@@ -33,10 +33,7 @@ public class AuthenticationController {
     @Operation(summary = "Authenticate user", description = "Validates the credentials of an active registered trainer or trainee.")
     @ApiResponse(responseCode = "200", description = "Authentication successful", content = @Content)
     @GetMapping("/login")
-    public ResponseEntity<Void> login(@Parameter(hidden = true) AuthenticationRequest request) {
-        gymFacade.authenticate(request.username(), request.password());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
-    }
+    public ResponseEntity<Void> login() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build(); }
 
     @Operation(summary = "Change password", description = "Changes the password of an authenticated active user.")
     @ApiResponse(responseCode = "200", description = "Password changed successfully", content = @Content)

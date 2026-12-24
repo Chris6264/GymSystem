@@ -1,6 +1,6 @@
 package com.epam.training.infrastructure.web.controller;
 
-import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.facade.GymFacade;
 import com.epam.training.domain.model.TrainingType;
 import com.epam.training.infrastructure.web.dto.response.TrainingTypeResponse;
@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,8 +34,8 @@ public class TrainingTypeController {
     @ApiResponse(responseCode = "200", description = "Training types retrieved successfully")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @GetMapping
-    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes(@Parameter(hidden = true) AuthenticationRequest request) {
-        List<TrainingType> trainingTypes = gymFacade.getTrainingTypes(request);
+    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user) {
+        List<TrainingType> trainingTypes = gymFacade.getTrainingTypes(user);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainingTypeWebMapper.toResponseList(trainingTypes));
     }
 }

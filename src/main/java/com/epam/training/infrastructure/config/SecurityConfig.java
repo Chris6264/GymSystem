@@ -21,6 +21,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 public class SecurityConfig {
@@ -28,7 +29,15 @@ public class SecurityConfig {
     private static final int BCRYPT_STRENGTH = 12;
 
     @Bean
-    public BCryptPasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(BCRYPT_STRENGTH); }
+    public BCryptPasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(BCRYPT_STRENGTH){
+            @Override
+            protected boolean matchesNonNull(String rawPassword, String encodedPassword) {
+                    if (rawPassword.isBlank() || rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) return false;
+
+                    return super.matchesNonNull(rawPassword,encodedPassword);
+                }
+            };
+    }
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider(UserDetailsService userDetailsService, BCryptPasswordEncoder passwordEncoder) {

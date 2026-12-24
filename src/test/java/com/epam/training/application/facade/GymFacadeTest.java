@@ -1,4 +1,5 @@
 package com.epam.training.application.facade;
+
 import com.epam.training.application.dto.*;
 import com.epam.training.application.port.in.AuthenticationUseCase;
 import com.epam.training.application.port.in.TraineeUseCase;
@@ -19,43 +20,188 @@ import java.util.Optional;
 import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+
 @ExtendWith(MockitoExtension.class)
 class GymFacadeTest {
+
     @Mock TraineeUseCase trainees;
     @Mock TrainerUseCase trainers;
     @Mock TrainingUseCase trainings;
     @Mock AuthenticationUseCase authentication;
     @Mock TrainingTypeUseCase types;
     @InjectMocks GymFacade facade;
-    private final AuthenticationRequest trainee = new AuthenticationRequest("John.Smith","TestPass123");
-    private final AuthenticationRequest trainer = new AuthenticationRequest("Jane.Smith","TestPass123");
-    private final TraineeProfile traineeProfile = new TraineeProfile(trainee.username(),"John","Smith",LocalDate.of(2000,5,15),"Test address",true,List.of());
-    private final TrainerProfile trainerProfile = new TrainerProfile(trainer.username(),"Jane","Smith",TestData.type(),true,List.of());
-    @Test void createTraineeDelegates() { var entity=TestData.trainee(); var result=new ProfileCreationResult<>(entity,"TestPass123"); when(trainees.create(entity)).thenReturn(result); assertSame(result,facade.createTrainee(entity)); }
-    @Test void createTrainerDelegates() { var entity=TestData.trainer(); var result=new ProfileCreationResult<>(entity,"TestPass123"); when(trainers.create(entity)).thenReturn(result); assertSame(result,facade.createTrainer(entity)); }
-    @Test void selectTraineeDelegates() { when(trainees.select(trainee,trainee.username())).thenReturn(Optional.of(traineeProfile)); assertSame(traineeProfile,facade.selectTrainee(trainee,trainee.username()).orElseThrow()); }
-    @Test void selectTrainerDelegates() { when(trainers.select(trainer,trainer.username())).thenReturn(Optional.of(trainerProfile)); assertSame(trainerProfile,facade.selectTrainer(trainer,trainer.username()).orElseThrow()); }
-    @Test void missingProfilesReturnEmpty() { when(trainees.select(trainee,trainee.username())).thenReturn(Optional.empty()); when(trainers.select(trainer,trainer.username())).thenReturn(Optional.empty()); assertTrue(facade.selectTrainee(trainee,trainee.username()).isEmpty()); assertTrue(facade.selectTrainer(trainer,trainer.username()).isEmpty()); }
-    @Test void updateTraineeDelegates() { var update=new TraineeProfileUpdate("John","New",null,null,true); when(trainees.update(trainee,trainee.username(),update)).thenReturn(traineeProfile); assertSame(traineeProfile,facade.updateTrainee(trainee,trainee.username(),update)); }
-    @Test void updateTrainerDelegates() { var update=new TrainerProfileUpdate("Jane","New",true); when(trainers.update(trainer,trainer.username(),update)).thenReturn(trainerProfile); assertSame(trainerProfile,facade.updateTrainer(trainer,trainer.username(),update)); }
-    @Test void deleteTraineeDelegates() { facade.deleteTrainee(trainee,trainee.username()); verify(trainees).delete(trainee,trainee.username()); }
-    @Test void traineeStatusDelegates() { facade.activateTrainee(trainee,trainee.username()); facade.deactivateTrainee(trainee,trainee.username()); verify(trainees).activate(trainee,trainee.username()); verify(trainees).deactivate(trainee,trainee.username()); }
-    @Test void trainerStatusDelegates() { facade.activateTrainer(trainer,trainer.username()); facade.deactivateTrainer(trainer,trainer.username()); verify(trainers).activate(trainer,trainer.username()); verify(trainers).deactivate(trainer,trainer.username()); }
-    @Test void trainingCreationDelegates() { var c=new TrainingCreationRequest(trainee.username(),trainer.username(),"Cardio",LocalDate.of(2026,12,1),Duration.ofMinutes(60)); var expected=TestData.training(); when(trainings.create(trainer,c)).thenReturn(expected); assertSame(expected,facade.createTraining(trainer,c)); }
-    @Test void trainingSelectionDelegates() { var expected=TestData.training(); when(trainings.select(trainer,1L)).thenReturn(Optional.of(expected)); assertSame(expected,facade.selectTraining(trainer,1L).orElseThrow()); }
-    @Test void traineeTrainingSearchDelegates() { var c=new TraineeTrainingCriteria(null,null,null,null); var expected=List.of(new TrainingSummary("Cardio",LocalDate.of(2026,12,1),"Cardio",Duration.ofMinutes(60),"Jane Smith","John Smith")); when(trainings.getTraineeTrainings(trainee,trainee.username(),c)).thenReturn(expected); assertEquals(expected,facade.getTraineeTrainings(trainee,trainee.username(),c)); }
-    @Test void trainerTrainingSearchDelegates() { var c=new TrainerTrainingCriteria(null,null,null); when(trainings.getTrainerTrainings(trainer,trainer.username(),c)).thenReturn(List.of()); assertTrue(facade.getTrainerTrainings(trainer,trainer.username(),c).isEmpty()); verify(trainings).getTrainerTrainings(trainer,trainer.username(),c); }
-    @Test void assignmentsDelegate() { var list=List.of(TestData.trainer()); var assignment=new TrainerAssignmentRequest(Set.of(trainer.username())); when(trainees.getUnassignedTrainers(trainee,trainee.username())).thenReturn(list); when(trainees.updateTrainers(trainee,trainee.username(),assignment)).thenReturn(list); assertSame(list,facade.getUnassignedTrainers(trainee,trainee.username())); assertSame(list,facade.updateTraineeTrainers(trainee,trainee.username(),assignment)); }
-    @Test void genericAuthenticationDelegates() { var identity=new AuthenticatedUser(1L,trainee.username(),UserRole.TRAINEE,true); when(authentication.authenticate(trainee.username(),trainee.password())).thenReturn(identity); assertSame(identity,facade.authenticate(trainee.username(),trainee.password())); }
-    @Test void genericPasswordChangeDelegates() { facade.changePassword(trainee.username(),trainee.password(),"NewPass123"); verify(authentication).changePassword(trainee.username(),trainee.password(),"NewPass123"); }
-    @Test void legacyAuthenticationDelegates() { when(authentication.authenticateTrainer(trainer.username(),trainer.password())).thenReturn(true); when(authentication.authenticateTrainee(trainee.username(),trainee.password())).thenReturn(true); assertTrue(facade.authenticateTrainer(trainer.username(),trainer.password())); assertTrue(facade.authenticateTrainee(trainee.username(),trainee.password())); }
-    @Test void legacyPasswordChangesDelegate() { facade.changeTrainerPassword(trainer.username(),trainer.password(),"NewPass123"); facade.changeTraineePassword(trainee.username(),trainee.password(),"NewPass123"); verify(authentication).changeTrainerPassword(trainer.username(),trainer.password(),"NewPass123"); verify(authentication).changeTraineePassword(trainee.username(),trainee.password(),"NewPass123"); }
-    @Test void catalogDelegatesToUseCase() throws Exception {
-        var expected=List.of(TestData.type());
-        var methods=java.util.Arrays.stream(TrainingTypeUseCase.class.getMethods())
-                .filter(m->m.getParameterCount()==1 && m.getParameterTypes()[0]==AuthenticationRequest.class && List.class.isAssignableFrom(m.getReturnType())).toList();
-        assertEquals(1,methods.size(),"Expected one catalog method"); var method=methods.get(0);
-        method.invoke(doReturn(expected).when(types),trainee);
-        assertEquals(expected,facade.getTrainingTypes(trainee)); method.invoke(verify(types),trainee);
+
+    private static final String PASSWORD = "TestPass123";
+    private final AuthenticatedUser trainee = new AuthenticatedUser(1L, "John.Smith", UserRole.TRAINEE, true);
+    private final AuthenticatedUser trainer = new AuthenticatedUser(2L, "Jane.Smith", UserRole.TRAINER, true);
+    private final TraineeProfile traineeProfile = new TraineeProfile(trainee.username(), "John", "Smith", LocalDate.of(2000,5,15), "Test address", true, List.of());
+    private final TrainerProfile trainerProfile = new TrainerProfile(trainer.username(), "Jane", "Smith", TestData.type(), true, List.of());
+
+    @Test
+    void createTraineeDelegates() {
+        var entity = TestData.trainee();
+        var result = new ProfileCreationResult<>(entity, PASSWORD);
+        when(trainees.create(entity)).thenReturn(result);
+
+        assertSame(result, facade.createTrainee(entity));
+    }
+
+    @Test
+    void createTrainerDelegates() {
+        var entity = TestData.trainer();
+        var result = new ProfileCreationResult<>(entity, PASSWORD);
+        when(trainers.create(entity)).thenReturn(result);
+
+        assertSame(result, facade.createTrainer(entity));
+    }
+
+    @Test
+    void selectTraineeDelegates() {
+        when(trainees.select(trainee, trainee.username())).thenReturn(Optional.of(traineeProfile));
+
+        assertSame(traineeProfile, facade.selectTrainee(trainee, trainee.username()).orElseThrow());
+    }
+
+    @Test
+    void selectTrainerDelegates() {
+        when(trainers.select(trainer, trainer.username())).thenReturn(Optional.of(trainerProfile));
+
+        assertSame(trainerProfile, facade.selectTrainer(trainer, trainer.username()).orElseThrow());
+    }
+
+    @Test
+    void missingProfilesReturnEmpty() {
+        when(trainees.select(trainee, trainee.username())).thenReturn(Optional.empty());
+        when(trainers.select(trainer, trainer.username())).thenReturn(Optional.empty());
+
+        assertTrue(facade.selectTrainee(trainee, trainee.username()).isEmpty());
+        assertTrue(facade.selectTrainer(trainer, trainer.username()).isEmpty());
+    }
+
+    @Test
+    void updateTraineeDelegates() {
+        var update = new TraineeProfileUpdate("John", "New", null, null, true);
+        when(trainees.update(trainee, trainee.username(), update)).thenReturn(traineeProfile);
+
+        assertSame(traineeProfile, facade.updateTrainee(trainee, trainee.username(), update));
+    }
+
+    @Test
+    void updateTrainerDelegates() {
+        var update = new TrainerProfileUpdate("Jane", "New", true);
+        when(trainers.update(trainer, trainer.username(), update)).thenReturn(trainerProfile);
+
+        assertSame(trainerProfile, facade.updateTrainer(trainer, trainer.username(), update));
+    }
+
+    @Test
+    void deleteTraineeDelegates() {
+        facade.deleteTrainee(trainee, trainee.username());
+        verify(trainees).delete(trainee, trainee.username());
+    }
+
+    @Test
+    void traineeStatusDelegates() {
+        facade.activateTrainee(trainee, trainee.username());
+        facade.deactivateTrainee(trainee, trainee.username());
+
+        verify(trainees).activate(trainee, trainee.username());
+        verify(trainees).deactivate(trainee, trainee.username());
+    }
+
+    @Test
+    void trainerStatusDelegates() {
+        facade.activateTrainer(trainer, trainer.username());
+        facade.deactivateTrainer(trainer, trainer.username());
+
+        verify(trainers).activate(trainer, trainer.username());
+        verify(trainers).deactivate(trainer, trainer.username());
+    }
+
+    @Test
+    void trainingCreationDelegates() {
+        var creation = new TrainingCreationRequest(trainee.username(), trainer.username(), "Cardio", LocalDate.of(2026,12,1), Duration.ofMinutes(60));
+        var expected = TestData.training();
+        when(trainings.create(trainer, creation)).thenReturn(expected);
+
+        assertSame(expected, facade.createTraining(trainer, creation));
+    }
+
+    @Test
+    void trainingSelectionDelegates() {
+        var expected = TestData.training();
+        when(trainings.select(trainer, 1L)).thenReturn(Optional.of(expected));
+
+        assertSame(expected, facade.selectTraining(trainer, 1L).orElseThrow());
+    }
+
+    @Test
+    void traineeTrainingSearchDelegates() {
+        var criteria = new TraineeTrainingCriteria(null, null, null, null);
+        var expected = List.of(new TrainingSummary("Cardio", LocalDate.of(2026,12,1), "Cardio", Duration.ofMinutes(60), "Jane Smith", "John Smith"));
+        when(trainings.getTraineeTrainings(trainee, trainee.username(), criteria)).thenReturn(expected);
+
+        assertEquals(expected, facade.getTraineeTrainings(trainee, trainee.username(), criteria));
+    }
+
+    @Test
+    void trainerTrainingSearchDelegates() {
+        var criteria = new TrainerTrainingCriteria(null, null, null);
+        when(trainings.getTrainerTrainings(trainer, trainer.username(), criteria)).thenReturn(List.of());
+
+        assertTrue(facade.getTrainerTrainings(trainer, trainer.username(), criteria).isEmpty());
+        verify(trainings).getTrainerTrainings(trainer, trainer.username(), criteria);
+    }
+
+    @Test
+    void assignmentsDelegate() {
+        var list = List.of(TestData.trainer());
+        var assignment = new TrainerAssignmentRequest(Set.of(trainer.username()));
+        when(trainees.getUnassignedTrainers(trainee, trainee.username())).thenReturn(list);
+        when(trainees.updateTrainers(trainee, trainee.username(), assignment)).thenReturn(list);
+
+        assertSame(list, facade.getUnassignedTrainers(trainee, trainee.username()));
+        assertSame(list, facade.updateTraineeTrainers(trainee, trainee.username(), assignment));
+    }
+
+    @Test
+    void genericAuthenticationDelegates() {
+        when(authentication.authenticate(trainee.username(), PASSWORD)).thenReturn(trainee);
+
+        assertSame(trainee, facade.authenticate(trainee.username(), PASSWORD));
+    }
+
+    @Test
+    void genericPasswordChangeDelegates() {
+        facade.changePassword(trainee.username(), PASSWORD, "NewPass123");
+
+        verify(authentication).changePassword(trainee.username(), PASSWORD, "NewPass123");
+    }
+
+    @Test
+    void legacyAuthenticationDelegates() {
+        when(authentication.authenticateTrainer(trainer.username(), PASSWORD)).thenReturn(true);
+        when(authentication.authenticateTrainee(trainee.username(), PASSWORD)).thenReturn(true);
+
+        assertTrue(facade.authenticateTrainer(trainer.username(), PASSWORD));
+        assertTrue(facade.authenticateTrainee(trainee.username(), PASSWORD));
+    }
+
+    @Test
+    void legacyPasswordChangesDelegate() {
+        facade.changeTrainerPassword(trainer.username(), PASSWORD, "NewPass123");
+        facade.changeTraineePassword(trainee.username(), PASSWORD, "NewPass123");
+
+        verify(authentication).changeTrainerPassword(trainer.username(), PASSWORD, "NewPass123");
+        verify(authentication).changeTraineePassword(trainee.username(), PASSWORD, "NewPass123");
+    }
+
+    @Test
+    void catalogDelegatesToUseCase() {
+        var expected = List.of(TestData.type());
+        when(types.getTrainingTypes(trainee)).thenReturn(expected);
+
+        assertEquals(expected, facade.getTrainingTypes(trainee));
+        verify(types).getTrainingTypes(trainee);
     }
 }
