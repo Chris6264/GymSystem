@@ -1,5 +1,7 @@
 package com.epam.training.infrastructure.config;
 
+import com.epam.training.application.port.in.LoginAttemptUseCase;
+import com.epam.training.infrastructure.security.BruteForceAuthenticationManager;
 import com.epam.training.infrastructure.security.GymUserDetailsService;
 import com.epam.training.infrastructure.web.security.SecurityExceptionHandler;
 import jakarta.servlet.DispatcherType;
@@ -21,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.transaction.PlatformTransactionManager;
 import java.nio.charset.StandardCharsets;
 
 @Configuration
@@ -29,14 +32,15 @@ public class SecurityConfig {
     private static final int BCRYPT_STRENGTH = 12;
 
     @Bean
-    public BCryptPasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(BCRYPT_STRENGTH){
+    public BCryptPasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(BCRYPT_STRENGTH) {
             @Override
             protected boolean matchesNonNull(String rawPassword, String encodedPassword) {
-                    if (rawPassword.isBlank() || rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) return false;
+                if (rawPassword.isBlank() || rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) return false;
 
-                    return super.matchesNonNull(rawPassword,encodedPassword);
-                }
-            };
+                return super.matchesNonNull(rawPassword, encodedPassword);
+            }
+        };
     }
 
     @Bean
@@ -70,16 +74,25 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    public SecurityFilterChain statusSecurityFilterChain(HttpSecurity http, GymUserDetailsService userDetailsService, BCryptPasswordEncoder passwordEncoder, SecurityExceptionHandler exceptionHandler) throws Exception {
+    public SecurityFilterChain statusSecurityFilterChain(HttpSecurity http,
+                                                         GymUserDetailsService userDetailsService,
+                                                         BCryptPasswordEncoder passwordEncoder,
+                                                         SecurityExceptionHandler exceptionHandler,
+                                                         LoginAttemptUseCase loginAttemptUseCase,
+                                                         PlatformTransactionManager transactionManager) throws Exception {
+
         PathPatternRequestMatcher.Builder matcher = PathPatternRequestMatcher.withDefaults();
 
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService::loadUserForStatusChange);
 
         provider.setPasswordEncoder(passwordEncoder);
 
-        http.securityMatcher(new OrRequestMatcher(matcher.matcher(HttpMethod.PATCH, "/api/trainees/{username}/status"), matcher.matcher(HttpMethod.PATCH, "/api/trainers/{username}/status")));
+        http.securityMatcher(new OrRequestMatcher(
+                matcher.matcher(HttpMethod.PATCH, "/api/trainees/{username}/status"),
+                matcher.matcher(HttpMethod.PATCH, "/api/trainers/{username}/status")
+        ));
 
-        configureBasicSecurity(http, provider, exceptionHandler);
+        configureBasicSecurity(http, provider, exceptionHandler, loginAttemptUseCase, transactionManager);
 
         http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated());
 
@@ -89,10 +102,16 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, DaoAuthenticationProvider authenticationProvider, SecurityExceptionHandler exceptionHandler) throws Exception {
-        configureBasicSecurity(http, authenticationProvider, exceptionHandler);
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   DaoAuthenticationProvider authenticationProvider,
+                                                   SecurityExceptionHandler exceptionHandler,
+                                                   LoginAttemptUseCase loginAttemptUseCase,
+                                                   PlatformTransactionManager transactionManager) throws Exception {
 
-        http.authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+        configureBasicSecurity(http, authenticationProvider, exceptionHandler, loginAttemptUseCase, transactionManager);
+
+        http.authorizeHttpRequests(requests -> requests
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/trainees", "/api/trainers").permitAll()
                 .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/webjars/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
@@ -101,13 +120,24 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private void configureBasicSecurity(HttpSecurity http, DaoAuthenticationProvider provider, SecurityExceptionHandler exceptionHandler) throws Exception {
+    private void configureBasicSecurity(HttpSecurity http,
+                                        DaoAuthenticationProvider provider,
+                                        SecurityExceptionHandler exceptionHandler,
+                                        LoginAttemptUseCase loginAttemptUseCase,
+                                        PlatformTransactionManager transactionManager) throws Exception {
+
+        var authenticationManager = new BruteForceAuthenticationManager(
+                new ProviderManager(provider),
+                loginAttemptUseCase,
+                transactionManager
+        );
+
         http.csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authenticationManager(new ProviderManager(provider))
+                .authenticationManager(authenticationManager)
                 .httpBasic(basic -> basic.authenticationEntryPoint(exceptionHandler))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(exceptionHandler)
