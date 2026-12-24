@@ -26,8 +26,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import java.nio.charset.StandardCharsets;
 
@@ -83,7 +83,10 @@ public class SecurityConfig {
             HttpSecurity http,
             SecurityExceptionHandler exceptionHandler,
             JwtDecoder jwtDecoder,
-            GymJwtAuthenticationConverter converter) throws Exception {
+            GymJwtAuthenticationConverter converter,
+            @Qualifier("apiCorsConfigurationSource") CorsConfigurationSource corsConfigurationSource) throws Exception {
+
+        http.cors(cors -> cors.configurationSource(corsConfigurationSource));
 
         configureStatelessSecurity(http, exceptionHandler);
         configureBearerSecurity(http, jwtDecoder, converter, exceptionHandler);
