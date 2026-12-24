@@ -49,12 +49,14 @@ public abstract class AbstractJpaIntegrationTest {
         validateTestDatabase();
 
         jdbcTemplate.execute("""
-            TRUNCATE TABLE public.login_attempts,
+            TRUNCATE TABLE public.revoked_tokens,
+                public.login_attempts,
                 public.users, public.trainers, public.trainees,
                 public.trainings, public.trainee_trainers
                 RESTART IDENTITY
             """);
     }
+
     private void validateTestDatabase() {
         String database = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
 

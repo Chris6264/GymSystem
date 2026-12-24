@@ -10,6 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +45,9 @@ class GymFacadeTest {
 
     @Mock
     ReactivationUseCase reactivation;
+
+    @Mock
+    LogoutUseCase logout;
 
     @InjectMocks
     GymFacade facade;
@@ -276,5 +280,15 @@ class GymFacadeTest {
         facade.reactivate(trainee.username(), PASSWORD);
 
         verify(reactivation).reactivate(trainee.username(), PASSWORD);
+    }
+
+    @Test
+    void logoutDelegatesToUseCase() {
+        String tokenId = "test-token-id";
+        Instant expiresAt = Instant.parse("2026-12-24T12:00:00Z");
+
+        facade.logout(tokenId, expiresAt);
+
+        verify(logout).logout(tokenId, expiresAt);
     }
 }

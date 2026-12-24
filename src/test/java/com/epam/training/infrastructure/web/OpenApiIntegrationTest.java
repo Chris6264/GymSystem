@@ -17,7 +17,7 @@ class OpenApiIntegrationTest extends AbstractRestIntegrationTest {
     );
 
     @Test
-    void allEighteenOperationsAreGeneratedWithoutDocumentationEndpoints() throws Exception {
+    void allNineteenOperationsAreGeneratedWithoutDocumentationEndpoints() throws Exception {
         var document = body(call("GET", "/v3/api-docs", null, null, 200));
         var paths = document.path("paths");
 
@@ -25,6 +25,7 @@ class OpenApiIntegrationTest extends AbstractRestIntegrationTest {
 
         Map<String, Set<String>> expected = Map.ofEntries(
                 entry("/api/auth/login", Set.of("post")),
+                entry("/api/auth/logout", Set.of("post")),
                 entry("/api/auth/reactivate", Set.of("post")),
                 entry("/api/auth/password", Set.of("put")),
                 entry("/api/trainees", Set.of("post")),
@@ -55,7 +56,7 @@ class OpenApiIntegrationTest extends AbstractRestIntegrationTest {
         }
 
         assertEquals(expected, actual);
-        assertEquals(18, actual.values().stream().mapToInt(Set::size).sum());
+        assertEquals(19, actual.values().stream().mapToInt(Set::size).sum());
 
         assertFalse(paths.has("/v3/api-docs"));
         assertFalse(paths.has("/swagger-ui.html"));
@@ -100,10 +101,31 @@ class OpenApiIntegrationTest extends AbstractRestIntegrationTest {
         assertTrue(jwtLogin.path("responses").path("200")
                 .path("content").has("application/json"));
     }
+
     @Test
-    void swaggerDocumentationIsPubliclyAccessible() throws Exception {
-        call("GET", "/v3/api-docs", null, null, 200);
-        call("GET", "/swagger-ui/index.html", null, null, 200);
+    void logoutOperationIsDocumented() throws Exception {
+        var document = body(call("GET", "/v3/api-docs", null, null, 200));
+        var logoutPath = document.path("paths").path("/api/auth/logout");
+
+        assertFalse(logoutPath.has("get"));
+
+        var logout = logoutPath.path("post");
+
+        assertFalse(logout.isMissingNode());
+        assertFalse(logout.has("requestBody"));
+
+        var responses = logout.path("responses");
+
+        assertTrue(responses.has("200"));
+        assertTrue(responses.has("401"));
+        assertTrue(responses.has("500"));
+
+        var security = logout.path("security");
+
+        assertTrue(security.isArray());
+        assertEquals(1, security.size());
+        assertEquals(1, security.get(0).size());
+        assertTrue(security.get(0).has("bearerAuth"));
     }
 
     @Test
@@ -123,6 +145,12 @@ class OpenApiIntegrationTest extends AbstractRestIntegrationTest {
         assertTrue(responses.has("400"));
         assertTrue(responses.has("401"));
         assertTrue(responses.has("409"));
+    }
+
+    @Test
+    void swaggerDocumentationIsPubliclyAccessible() throws Exception {
+        call("GET", "/v3/api-docs", null, null, 200);
+        call("GET", "/swagger-ui/index.html", null, null, 200);
     }
 
     @Test

@@ -18,6 +18,9 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.annotation.CurrentSecurityContext;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -61,6 +64,18 @@ public class AuthenticationController {
     @PostMapping(value = "/reactivate", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> reactivate(@Valid @RequestBody LoginRequest request) {
         gymFacade.reactivate(request.username(), request.password());
+
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @Operation(summary = "Logout", description = "Revokes the JWT access token used to authenticate the request.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponse(responseCode = "200", description = "Access token revoked successfully", content = @Content)
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Parameter(hidden = true) @CurrentSecurityContext(expression = "authentication") JwtAuthenticationToken authentication) {
+        Jwt jwt = authentication.getToken();
+
+        gymFacade.logout(jwt.getId(), jwt.getExpiresAt());
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
     }
