@@ -12,8 +12,8 @@ import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.service.TraineeValidationService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -23,44 +23,15 @@ import java.util.Set;
 @Slf4j
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TraineeService implements TraineeUseCase {
 
-    private TraineeDao traineeDao;
-    private UserCredentialsService userCredentialsService;
-    private AuthenticationGuard authenticationGuard;
-    private UserStatusService userStatusService;
-    private TrainerDao trainerDao;
-    private RegistrationMetrics registrationMetrics;
-
-    @Autowired
-    public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
-        this.userCredentialsService = userCredentialsService;
-    }
-
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setAuthenticationGuard(AuthenticationGuard authenticationGuard) {
-        this.authenticationGuard = authenticationGuard;
-    }
-
-    @Autowired
-    public void setUserStatusService(UserStatusService userStatusService) {
-        this.userStatusService = userStatusService;
-    }
-
-    @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
-        this.trainerDao = trainerDao;
-    }
-
-    @Autowired
-    public void setRegistrationMetrics(RegistrationMetrics registrationMetrics) {
-        this.registrationMetrics = registrationMetrics;
-    }
+    private final TraineeDao traineeDao;
+    private final UserCredentialsService userCredentialsService;
+    private final AuthenticationGuard authenticationGuard;
+    private final UserStatusService userStatusService;
+    private final TrainerDao trainerDao;
+    private final RegistrationMetrics registrationMetrics;
 
     @Override
     public ProfileCreationResult<Trainee> create(Trainee trainee) {
