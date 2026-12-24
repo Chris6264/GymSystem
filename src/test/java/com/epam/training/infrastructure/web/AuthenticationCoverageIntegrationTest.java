@@ -3,10 +3,12 @@ package com.epam.training.infrastructure.web;
 import com.epam.training.support.AbstractRestIntegrationTest;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest {
 
@@ -21,35 +23,64 @@ class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest 
     }
 
     @Test
-    void shouldRejectAllProtectedEndpointsWithoutCredentials() throws Exception {
+    void shouldRejectAllProtectedEndpointsWithoutBearerToken() throws Exception {
         for (Endpoint endpoint : protectedEndpoints()) {
-            callWithHeader(
+            problem(callWithHeader(
                     endpoint.method(),
                     endpoint.path(),
                     null,
                     endpoint.payload(),
                     401
-            );
+            ), 401);
         }
     }
 
     @Test
-    void shouldRejectAllProtectedEndpointsWithIncorrectPassword() throws Exception {
+    void shouldRejectAllProtectedEndpointsWithInvalidBearerToken() throws Exception {
         for (Endpoint endpoint : protectedEndpoints()) {
-            Credentials credentials = endpoint.credentials();
+            String invalidToken = tamperSignature(endpoint.credentials().accessToken());
 
-            Credentials invalidCredentials = new Credentials(
-                    credentials.username(),
-                    credentials.password() + "x"
-            );
-
-            call(
+            var result = callWithHeader(
                     endpoint.method(),
                     endpoint.path(),
-                    invalidCredentials,
+                    "Bearer " + invalidToken,
                     endpoint.payload(),
                     401
             );
+
+            problem(result, 401);
+
+            var challenge = result.getResponse().getHeader("WWW-Authenticate");
+
+            assertNotNull(challenge);
+            assertTrue(challenge.startsWith("Bearer"));
+            assertTrue(challenge.contains("invalid_token"));
+        }
+    }
+
+    @Test
+    void shouldRejectAllProtectedEndpointsWithBasicAuthentication() throws Exception {
+        for (Endpoint endpoint : protectedEndpoints()) {
+            Credentials credentials = endpoint.credentials();
+
+            String basic = "Basic " + Base64.getEncoder().encodeToString(
+                    (credentials.username() + ":" + credentials.password())
+                            .getBytes(StandardCharsets.UTF_8));
+
+            var result = callWithHeader(
+                    endpoint.method(),
+                    endpoint.path(),
+                    basic,
+                    endpoint.payload(),
+                    401
+            );
+
+            problem(result, 401);
+
+            var challenge = result.getResponse().getHeader("WWW-Authenticate");
+
+            assertNotNull(challenge);
+            assertTrue(challenge.startsWith("Bearer"));
         }
     }
 
@@ -64,10 +95,11 @@ class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest 
 
                 // Authentication endpoints
 
-                new Endpoint("GET", "/api/auth/login", trainer, null),
-
                 new Endpoint("PUT", "/api/auth/password", trainer,
-                        Map.of("newPassword", "NewPass123")),
+                        Map.of(
+                                "currentPassword", trainer.password(),
+                                "newPassword", "NewPass123!"
+                        )),
 
                 // Training catalog
 
@@ -96,7 +128,8 @@ class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest 
                 new Endpoint("PATCH", traineePath + "/status", trainee,
                         Map.of("isActive", false)),
 
-                new Endpoint("GET", traineePath + "/unassigned-trainers", trainee, null),
+                new Endpoint("GET", traineePath + "/unassigned-trainers",
+                        trainee, null),
 
                 new Endpoint("PUT", traineePath + "/trainers", trainee,
                         Map.of("trainers", List.of())),
@@ -119,6 +152,17 @@ class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest 
 
                 new Endpoint("GET", trainerPath + "/trainings", trainer, null)
         );
+    }
+
+    private String tamperSignature(String token) {
+        int signatureStart = token.lastIndexOf('.') + 1;
+
+        char original = token.charAt(signatureStart);
+        char replacement = original == 'A' ? 'B' : 'A';
+
+        return token.substring(0, signatureStart)
+                + replacement
+                + token.substring(signatureStart + 1);
     }
 
     private record Endpoint(

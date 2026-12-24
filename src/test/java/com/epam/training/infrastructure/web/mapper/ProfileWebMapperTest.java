@@ -1,10 +1,6 @@
 package com.epam.training.infrastructure.web.mapper;
 
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TrainerProfile;
-import com.epam.training.application.dto.TraineeProfile;
-import com.epam.training.application.dto.TrainerSummary;
-import com.epam.training.application.dto.TraineeSummary;
+import com.epam.training.application.dto.*;
 import com.epam.training.infrastructure.web.dto.request.TrainerRegistrationRequest;
 import com.epam.training.infrastructure.web.dto.request.TraineeRegistrationRequest;
 import com.epam.training.infrastructure.web.dto.request.TrainerUpdateRequest;
@@ -59,11 +55,6 @@ class ProfileWebMapperTest {
         assertEquals("Daniel.Smith",trainerMapper.toUpdateResponse(trainer).username());
         assertEquals("Jane.Smith",trainerMapper.toSummaryResponseList(List.of(TestData.trainer())).get(0).username());
     }
-    @Test void registrationResponseIncludesOnlyGeneratedCredentials() {
-        var response=registrationMapper.toResponse(new ProfileCreationResult<>(TestData.trainer(),"InitialPass123"));
-        assertEquals("Jane.Smith",response.username()); assertEquals("InitialPass123",response.password());
-        assertEquals("Cardio",typeMapper.toResponseList(List.of(TestData.type())).get(0).trainingTypeName());
-    }
     @Test void nullAndEmptyBranches() {
         assertNull(trainerMapper.toDomain(null)); assertNull(traineeMapper.toDomain(null));
         assertNull(trainerMapper.toProfileResponse(null)); assertNull(traineeMapper.toProfileResponse(null));
@@ -71,5 +62,18 @@ class ProfileWebMapperTest {
         assertNull(trainerMapper.toSummaryResponseList(null)); assertTrue(trainerMapper.toSummaryResponseList(List.of()).isEmpty());
         assertNull(typeMapper.toResponseList(null)); assertTrue(typeMapper.toResponseList(List.of()).isEmpty());
         assertNull(registrationMapper.toResponse(null));
+    }
+    @Test
+    void registrationMapperMapsCredentialsAndAccessToken() {
+        var token = new AccessToken("test-access-token", 900);
+        var result = new RegistrationResult("Test.User", "TestPass12", token);
+
+        var response = registrationMapper.toResponse(result);
+
+        assertEquals("Test.User", response.username());
+        assertEquals("TestPass12", response.password());
+        assertEquals("test-access-token", response.accessToken());
+        assertEquals("Bearer", response.tokenType());
+        assertEquals(900L, response.expiresIn());
     }
 }

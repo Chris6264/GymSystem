@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/api/trainings")
 @Tag(name = "Trainings", description = "Training session management")
-@SecurityRequirement(name = "basicAuth")
+@SecurityRequirement(name = "bearerAuth")
 @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
 public class TrainingController {
 

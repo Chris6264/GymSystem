@@ -44,7 +44,9 @@ public class JpaTraineeDao implements TraineeDao {
     public Trainee update(Trainee trainee) {
         TraineeEntity entity = findRequired(trainee.getTraineeId());
 
-        TraineeMapper.updateEntity(trainee,entity);
+        entityManager.refresh(entity.getUser(), LockModeType.PESSIMISTIC_WRITE);
+
+        TraineeMapper.updateEntity(trainee, entity);
 
         return TraineeMapper.toDomain(entity);
     }

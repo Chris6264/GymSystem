@@ -24,7 +24,10 @@ class HttpBodyLoggingAdviceTest {
         MDC.put("transactionId","test-id");
         var training=new AddTrainingRequest("SECRET_TRAINEE","SECRET_TRAINER","SECRET_NAME",LocalDate.of(2026,12,14),60L);
         var status=new ProfileStatusRequest(false); var assigned=new TrainerAssignmentUpdateRequest(List.of(new TrainerReferenceRequest("SECRET_ASSIGNED")));
-        var password=new ChangePasswordRequest("SECRET_PASSWORD");
+        var password = new ChangePasswordRequest(
+                "SECRET_CURRENT_PASSWORD",
+                "SECRET_PASSWORD"
+        );
         try(var logs=new LogCapture(HttpBodyLoggingAdvice.class.getName())) {
             for(var body:List.of(training,status,assigned,new TrainerAssignmentUpdateRequest(null),password)) assertSame(body,read(body));
             var messages=logs.messages(); assertTrue(messages.contains("Duration: 60 minutes")); assertTrue(messages.contains("Is active: false"));
@@ -34,7 +37,13 @@ class HttpBodyLoggingAdviceTest {
     }
     @Test void responseSummariesRedactRegistrationAndProblemDetails() {
         MDC.put("transactionId","test-id");
-        var registration=new RegistrationResponse("SECRET_USER","SECRET_INITIAL"); var problem=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"SECRET_DETAIL");
+        var registration = new RegistrationResponse(
+                "SECRET_USER",
+                "SECRET_INITIAL",
+                "SECRET_ACCESS_TOKEN",
+                "Bearer",
+                900
+        ); var problem=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"SECRET_DETAIL");
         try(var logs=new LogCapture(HttpBodyLoggingAdvice.class.getName())) {
             assertSame(registration,write(registration)); assertSame(problem,write(problem)); assertNull(write(null));
             var list=List.of(registration,registration); assertSame(list,write(list)); var messages=logs.messages();
@@ -42,6 +51,6 @@ class HttpBodyLoggingAdviceTest {
         }
     }
     @Test void callsOutsideTransactionDoNotLogBody() {
-        MDC.remove("transactionId"); try(var logs=new LogCapture(HttpBodyLoggingAdvice.class.getName())) { var body=new ChangePasswordRequest("SECRET"); assertSame(body,read(body)); assertSame(body,write(body)); assertTrue(logs.events().isEmpty()); }
+        MDC.remove("transactionId"); try(var logs=new LogCapture(HttpBodyLoggingAdvice.class.getName())) { var body = new ChangePasswordRequest("SECRET_CURRENT", "SECRET_NEW"); assertSame(body,read(body)); assertSame(body,write(body)); assertTrue(logs.events().isEmpty()); }
     }
 }
