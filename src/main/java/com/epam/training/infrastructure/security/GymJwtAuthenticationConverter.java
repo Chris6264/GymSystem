@@ -2,6 +2,7 @@ package com.epam.training.infrastructure.security;
 
 import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.port.in.LoginAttemptUseCase;
+import com.epam.training.application.port.out.RevokedTokenDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -19,13 +20,17 @@ public class GymJwtAuthenticationConverter implements Converter<Jwt, AbstractAut
 
     private final GymUserDetailsService userDetailsService;
     private final LoginAttemptUseCase loginAttemptUseCase;
+    private final RevokedTokenDao revokedTokenDao;
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
+        String tokenId = jwt.getId();
+
+        if (tokenId == null || tokenId.isBlank() || revokedTokenDao.existsByTokenId(tokenId)) throw new InvalidBearerTokenException("Invalid credentials");
+
         String username = jwt.getClaimAsString("username");
 
-        if (username == null || username.isBlank())
-            throw new InvalidBearerTokenException("Invalid credentials");
+        if (username == null || username.isBlank()) throw new InvalidBearerTokenException("Invalid credentials");
 
         GymPrincipal principal;
 

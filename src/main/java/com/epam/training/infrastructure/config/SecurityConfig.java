@@ -102,6 +102,7 @@ public class SecurityConfig {
                         "/v3/api-docs/**",
                         "/v3/api-docs.yaml",
                         "/webjars/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll());
 

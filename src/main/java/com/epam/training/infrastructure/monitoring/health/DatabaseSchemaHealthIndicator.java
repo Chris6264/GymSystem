@@ -19,7 +19,8 @@ public class DatabaseSchemaHealthIndicator implements HealthIndicator {
 
     private static final List<String> REQUIRED_TABLES = List.of(
             "users", "trainers", "trainees", "trainings",
-            "training_types", "trainee_trainers"
+            "training_types", "trainee_trainers",
+            "login_attempts", "revoked_tokens"
     );
 
     private static final String SCHEMA_QUERY = """

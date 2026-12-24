@@ -150,7 +150,9 @@ class AuthenticationCoverageIntegrationTest extends AbstractRestIntegrationTest 
                 new Endpoint("PATCH", trainerPath + "/status", trainer,
                         Map.of("isActive", false)),
 
-                new Endpoint("GET", trainerPath + "/trainings", trainer, null)
+                new Endpoint("GET", trainerPath + "/trainings", trainer, null),
+
+                new Endpoint("POST", "/api/auth/logout", trainer, null)
         );
     }
 

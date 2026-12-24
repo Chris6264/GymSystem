@@ -8,6 +8,8 @@ import com.epam.training.domain.model.Training;
 import com.epam.training.domain.model.TrainingType;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +25,7 @@ public class GymFacade {
     private final RegistrationUseCase registrationUseCase;
     private final PasswordChangeUseCase passwordChangeUseCase;
     private final ReactivationUseCase reactivationUseCase;
+    private final LogoutUseCase logoutUseCase;
 
     public ProfileCreationResult<Trainee> createTrainee(Trainee trainee) {
         return traineeUseCase.create(trainee);
@@ -109,4 +112,6 @@ public class GymFacade {
     }
 
     public void reactivate(String username, String password) { reactivationUseCase.reactivate(username, password); }
+
+    public void logout(String tokenId, Instant expiresAt) { logoutUseCase.logout(tokenId, expiresAt); }
 }
