@@ -128,4 +128,32 @@ class GymUserDetailsServiceTest {
 
         verifyNoInteractions(trainerDao, traineeDao);
     }
+
+    @Test
+    void shouldPreserveAuthenticatedUserIdentity() {
+
+        configureUser(true, true, false);
+
+        var principal = assertInstanceOf(
+                GymPrincipal.class, service.loadUserByUsername(USERNAME));
+
+        var user = principal.getAuthenticatedUser();
+
+        assertEquals(1L, user.userId());
+        assertEquals(USERNAME, user.username());
+        assertEquals("TRAINER", user.role().name());
+        assertTrue(user.active());
+    }
+
+    @Test
+    void shouldPreserveRealInactiveStatusForReactivation() {
+
+        configureUser(false, false, true);
+
+        var principal = assertInstanceOf(
+                GymPrincipal.class, service.loadUserForStatusChange(USERNAME));
+
+        assertTrue(principal.isEnabled());
+        assertFalse(principal.getAuthenticatedUser().active());
+    }
 }

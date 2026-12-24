@@ -1,6 +1,6 @@
 package com.epam.training.application.service;
 
-import com.epam.training.application.dto.AuthenticationRequest;
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.port.in.TrainingTypeUseCase;
 import com.epam.training.application.port.out.TrainingTypeDao;
 import com.epam.training.application.security.AuthenticationGuard;
@@ -30,11 +30,10 @@ public class TrainingTypeService implements TrainingTypeUseCase {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public List<TrainingType> getTrainingTypes(AuthenticationRequest request) {
+    public List<TrainingType> getTrainingTypes(AuthenticatedUser user) {
         log.debug("Training types search requested");
 
-        authenticationGuard.requireUser(request);
+        authenticationGuard.requireUser(user);
 
         List<TrainingType> trainingTypes = trainingTypeDao.findAll();
 

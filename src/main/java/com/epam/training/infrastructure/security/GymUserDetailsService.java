@@ -1,12 +1,12 @@
 package com.epam.training.infrastructure.security;
 
+import com.epam.training.application.dto.AuthenticatedUser;
 import com.epam.training.application.dto.UserCredentials;
 import com.epam.training.application.port.out.TraineeDao;
 import com.epam.training.application.port.out.TrainerDao;
 import com.epam.training.application.port.out.UserDao;
 import com.epam.training.domain.model.UserRole;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -32,17 +32,13 @@ public class GymUserDetailsService implements UserDetailsService {
     }
 
     private UserDetails loadUser(String username, boolean allowInactive) {
-
-        UserCredentials user = userDao.selectByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        UserCredentials user = userDao.selectByUsername(username).orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         UserRole role = resolveRole(user.userName());
 
-        return User.withUsername(user.userName())
-                .password(user.password())
-                .roles(role.name())
-                .disabled(!allowInactive && !user.active())
-                .build();
+        AuthenticatedUser authenticatedUser = new AuthenticatedUser(user.userId(), user.userName(), role, user.active());
+
+        return new GymPrincipal(authenticatedUser, user.password(), allowInactive || user.active());
     }
 
     private UserRole resolveRole(String username) {

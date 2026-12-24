@@ -1,10 +1,6 @@
 package com.epam.training.infrastructure.web.controller;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TraineeProfile;
-import com.epam.training.application.dto.TraineeTrainingCriteria;
-import com.epam.training.application.dto.TrainingSummary;
+import com.epam.training.application.dto.*;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.facade.GymFacade;
 import com.epam.training.domain.model.Trainee;
@@ -34,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -76,12 +73,8 @@ public class TraineeController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @GetMapping("/{username}")
-    public ResponseEntity<TraineeProfileResponse> getProfile(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
-
-        TraineeProfile profile = gymFacade.selectTrainee(request, username)
-                .orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
+    public ResponseEntity<TraineeProfileResponse> getProfile(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
+        TraineeProfile profile = gymFacade.selectTrainee(user, username).orElseThrow(() -> new ResourceNotFoundException("Trainee not found"));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(traineeWebMapper.toProfileResponse(profile));
     }
 
@@ -93,12 +86,8 @@ public class TraineeController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @PutMapping("/{username}")
-    public ResponseEntity<TraineeUpdateResponse> updateProfile(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username,
-            @Valid @RequestBody TraineeUpdateRequest updateRequest) {
-
-        TraineeProfile profile = gymFacade.updateTrainee(request, username, traineeWebMapper.toProfileUpdate(updateRequest));
+    public ResponseEntity<TraineeUpdateResponse> updateProfile(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username, @Valid @RequestBody TraineeUpdateRequest updateRequest) {
+        TraineeProfile profile = gymFacade.updateTrainee(user, username, traineeWebMapper.toProfileUpdate(updateRequest));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(traineeWebMapper.toUpdateResponse(profile));
     }
 
@@ -109,11 +98,8 @@ public class TraineeController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @DeleteMapping("/{username}")
-    public ResponseEntity<Void> deleteProfile(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
-
-        gymFacade.deleteTrainee(request, username);
+    public ResponseEntity<Void> deleteProfile(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
+        gymFacade.deleteTrainee(user, username);
         return ResponseEntity.ok().build();
     }
 
@@ -126,13 +112,10 @@ public class TraineeController {
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
     @PatchMapping("/{username}/status")
-    public ResponseEntity<Void> updateStatus(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username,
-            @Valid @RequestBody ProfileStatusRequest statusRequest) {
+    public ResponseEntity<Void> updateStatus(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username, @Valid @RequestBody ProfileStatusRequest statusRequest) {
+        if (statusRequest.isActive()) gymFacade.activateTrainee(user, username);
+        else gymFacade.deactivateTrainee(user, username);
 
-        if (statusRequest.isActive()) gymFacade.activateTrainee(request, username);
-        else gymFacade.deactivateTrainee(request, username);
         return ResponseEntity.ok().build();
     }
 
@@ -142,11 +125,9 @@ public class TraineeController {
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @GetMapping("/{username}/unassigned-trainers")
-    public ResponseEntity<List<TrainerSummaryResponse>> getUnassignedTrainers(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
+    public ResponseEntity<List<TrainerSummaryResponse>> getUnassignedTrainers(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username) {
+        List<Trainer> trainers = gymFacade.getUnassignedTrainers(user, username);
 
-        List<Trainer> trainers = gymFacade.getUnassignedTrainers(request, username);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toSummaryResponseList(trainers));
     }
 
@@ -158,12 +139,9 @@ public class TraineeController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @PutMapping("/{username}/trainers")
-    public ResponseEntity<List<TrainerSummaryResponse>> updateTrainers(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username,
-            @Valid @RequestBody TrainerAssignmentUpdateRequest assignmentRequest) {
+    public ResponseEntity<List<TrainerSummaryResponse>> updateTrainers(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username, @Valid @RequestBody TrainerAssignmentUpdateRequest assignmentRequest) {
+        List<Trainer> trainers = gymFacade.updateTraineeTrainers(user, username, traineeWebMapper.toAssignmentRequest(assignmentRequest));
 
-        List<Trainer> trainers = gymFacade.updateTraineeTrainers(request, username, traineeWebMapper.toAssignmentRequest(assignmentRequest));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toSummaryResponseList(trainers));
     }
 
@@ -174,13 +152,10 @@ public class TraineeController {
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @GetMapping("/{username}/trainings")
-    public ResponseEntity<List<TraineeTrainingResponse>> getTrainings(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username,
-            @ParameterObject @Valid @ModelAttribute TraineeTrainingFilterRequest filters) {
-
+    public ResponseEntity<List<TraineeTrainingResponse>> getTrainings(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainee username", example = "Emily.Smith") @PathVariable String username, @ParameterObject @Valid @ModelAttribute TraineeTrainingFilterRequest filters) {
         TraineeTrainingCriteria criteria = trainingWebMapper.toCriteria(filters);
-        List<TrainingSummary> trainings = gymFacade.getTraineeTrainings(request, username, criteria);
+        List<TrainingSummary> trainings = gymFacade.getTraineeTrainings(user, username, criteria);
+
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainingWebMapper.toTraineeResponseList(trainings));
     }
 }

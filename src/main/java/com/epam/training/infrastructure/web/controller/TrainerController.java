@@ -1,10 +1,6 @@
 package com.epam.training.infrastructure.web.controller;
 
-import com.epam.training.application.dto.AuthenticationRequest;
-import com.epam.training.application.dto.ProfileCreationResult;
-import com.epam.training.application.dto.TrainerProfile;
-import com.epam.training.application.dto.TrainerTrainingCriteria;
-import com.epam.training.application.dto.TrainingSummary;
+import com.epam.training.application.dto.*;
 import com.epam.training.application.exception.ResourceNotFoundException;
 import com.epam.training.application.facade.GymFacade;
 import com.epam.training.domain.model.Trainer;
@@ -30,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -71,12 +68,9 @@ public class TrainerController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @GetMapping("/{username}")
-    public ResponseEntity<TrainerProfileResponse> getProfile(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username) {
+    public ResponseEntity<TrainerProfileResponse> getProfile(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username) {
+        TrainerProfile profile = gymFacade.selectTrainer(user, username).orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
 
-        TrainerProfile profile = gymFacade.selectTrainer(request, username)
-                .orElseThrow(() -> new ResourceNotFoundException("Trainer not found"));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toProfileResponse(profile));
     }
 
@@ -88,12 +82,9 @@ public class TrainerController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @PutMapping("/{username}")
-    public ResponseEntity<TrainerUpdateResponse> updateProfile(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username,
-            @Valid @RequestBody TrainerUpdateRequest updateRequest) {
+    public ResponseEntity<TrainerUpdateResponse> updateProfile(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username, @Valid @RequestBody TrainerUpdateRequest updateRequest) {
+        TrainerProfile profile = gymFacade.updateTrainer(user, username, trainerWebMapper.toProfileUpdate(updateRequest));
 
-        TrainerProfile profile = gymFacade.updateTrainer(request, username, trainerWebMapper.toProfileUpdate(updateRequest));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainerWebMapper.toUpdateResponse(profile));
     }
 
@@ -106,13 +97,10 @@ public class TrainerController {
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
     @PatchMapping("/{username}/status")
-    public ResponseEntity<Void> updateStatus(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username,
-            @Valid @RequestBody ProfileStatusRequest statusRequest) {
+    public ResponseEntity<Void> updateStatus(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username, @Valid @RequestBody ProfileStatusRequest statusRequest) {
+        if (statusRequest.isActive()) gymFacade.activateTrainer(user, username);
+        else gymFacade.deactivateTrainer(user, username);
 
-        if (statusRequest.isActive()) gymFacade.activateTrainer(request, username);
-        else gymFacade.deactivateTrainer(request, username);
         return ResponseEntity.ok().build();
     }
 
@@ -123,13 +111,10 @@ public class TrainerController {
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     @GetMapping("/{username}/trainings")
-    public ResponseEntity<List<TrainerTrainingResponse>> getTrainings(
-            @Parameter(hidden = true) AuthenticationRequest request,
-            @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username,
-            @ParameterObject @Valid @ModelAttribute TrainerTrainingFilterRequest filters) {
-
+    public ResponseEntity<List<TrainerTrainingResponse>> getTrainings(@Parameter(hidden = true) @AuthenticationPrincipal(expression = "authenticatedUser") AuthenticatedUser user, @Parameter(description = "Trainer username", example = "Daniel.Smith") @PathVariable String username, @ParameterObject @Valid @ModelAttribute TrainerTrainingFilterRequest filters) {
         TrainerTrainingCriteria criteria = trainingWebMapper.toCriteria(filters);
-        List<TrainingSummary> trainings = gymFacade.getTrainerTrainings(request, username, criteria);
+        List<TrainingSummary> trainings = gymFacade.getTrainerTrainings(user, username, criteria);
+
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trainingWebMapper.toTrainerResponseList(trainings));
     }
 }
