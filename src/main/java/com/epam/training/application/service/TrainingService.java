@@ -15,8 +15,8 @@ import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.model.Trainee;
 import com.epam.training.domain.service.IdValidationService;
 import com.epam.training.domain.service.TrainingValidationService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -26,38 +26,14 @@ import java.util.Optional;
 @Slf4j
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TrainingService implements TrainingUseCase {
 
-    private TrainingDao trainingDao;
-    private TrainerDao trainerDao;
-    private TraineeDao traineeDao;
-    private AuthenticationGuard authenticationGuard;
-    private TrainingMetrics trainingMetrics;
-
-    @Autowired
-    public void setTrainingDao(TrainingDao trainingDao) {
-        this.trainingDao = trainingDao;
-    }
-
-    @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
-        this.trainerDao = trainerDao;
-    }
-
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setAuthenticationGuard(AuthenticationGuard authenticationGuard) {
-        this.authenticationGuard = authenticationGuard;
-    }
-
-    @Autowired
-    public void setTrainingMetrics(TrainingMetrics trainingMetrics) {
-        this.trainingMetrics = trainingMetrics;
-    }
+    private final TrainingDao trainingDao;
+    private final TrainerDao trainerDao;
+    private final TraineeDao traineeDao;
+    private final AuthenticationGuard authenticationGuard;
+    private final TrainingMetrics trainingMetrics;
 
     @Override
     public Training create(AuthenticatedUser user, TrainingCreationRequest creationRequest) {

@@ -11,8 +11,8 @@ import com.epam.training.application.security.UserStatusService;
 import com.epam.training.domain.exception.ValidationException;
 import com.epam.training.domain.model.Trainer;
 import com.epam.training.domain.service.TrainerValidationService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
@@ -20,44 +20,15 @@ import java.util.Optional;
 @Slf4j
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TrainerService implements TrainerUseCase {
 
-    private TrainerDao trainerDao;
-    private TraineeDao traineeDao;
-    private UserCredentialsService userCredentialsService;
-    private AuthenticationGuard authenticationGuard;
-    private UserStatusService userStatusService;
-    private RegistrationMetrics registrationMetrics;
-
-    @Autowired
-    public void setUserCredentialsService(UserCredentialsService userCredentialsService) {
-        this.userCredentialsService = userCredentialsService;
-    }
-
-    @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
-        this.trainerDao = trainerDao;
-    }
-
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setAuthenticationGuard(AuthenticationGuard authenticationGuard) {
-        this.authenticationGuard = authenticationGuard;
-    }
-
-    @Autowired
-    public void setUserStatusService(UserStatusService userStatusService) {
-        this.userStatusService = userStatusService;
-    }
-
-    @Autowired
-    public void setRegistrationMetrics(RegistrationMetrics registrationMetrics) {
-        this.registrationMetrics = registrationMetrics;
-    }
+    private final TrainerDao trainerDao;
+    private final TraineeDao traineeDao;
+    private final UserCredentialsService userCredentialsService;
+    private final AuthenticationGuard authenticationGuard;
+    private final UserStatusService userStatusService;
+    private final RegistrationMetrics registrationMetrics;
 
     @Override
     public ProfileCreationResult<Trainer> create(Trainer trainer) {

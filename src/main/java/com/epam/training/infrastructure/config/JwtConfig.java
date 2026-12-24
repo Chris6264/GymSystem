@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JwtProperties.class)
@@ -48,6 +49,13 @@ public class JwtConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+
+        MappedJwtClaimSetConverter claimSetConverter = MappedJwtClaimSetConverter.withDefaults(Map.of());
+
+        decoder.setClaimSetConverter(claims -> {
+            if (claims.get(JwtClaimNames.IAT) == null) throw new BadJwtException("Missing required iat claim");
+            return claimSetConverter.convert(claims);
+        });
 
         JwtTimestampValidator timestampValidator = new JwtTimestampValidator(Duration.ZERO);
         JwtIssuerValidator issuerValidator = new JwtIssuerValidator(properties.issuer());
