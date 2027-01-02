@@ -10,11 +10,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -26,23 +29,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class WorkloadRestIntegrationTest {
 
+    private static final String UPDATE_PATH = "/api/workloads";
+    private static final String QUERY_PATH = "/api/trainers/{username}/workload";
+    private static final String USERNAME = "Jane.Smith";
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private static final String UPDATE_PATH = "/api/workloads";
-
-    private static final String QUERY_PATH =
-            "/api/trainers/{username}/workload";
-
-    private static final String USERNAME = "Jane.Smith";
-
     @BeforeEach
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM monthly_workloads");
         jdbcTemplate.update("DELETE FROM trainer_workloads");
+    }
+
+    private MockHttpServletRequestBuilder authenticatedPost() {
+        return post(UPDATE_PATH)
+                .with(jwt().authorities(
+                        new SimpleGrantedAuthority("SCOPE_workload.write")));
+    }
+
+    private MockHttpServletRequestBuilder authenticatedGet(String username) {
+        return get(QUERY_PATH, username)
+                .with(jwt().authorities(
+                        new SimpleGrantedAuthority("SCOPE_workload.read")));
     }
 
     private JSONObject request(String username, String date, long duration, String action) {
@@ -61,7 +73,7 @@ class WorkloadRestIntegrationTest {
     }
 
     private void update(JSONObject request, int expectedStatus) throws Exception {
-        mockMvc.perform(post(UPDATE_PATH)
+        mockMvc.perform(authenticatedPost()
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request.toString()))
                 .andExpect(status().is(expectedStatus));
@@ -70,7 +82,7 @@ class WorkloadRestIntegrationTest {
     private void assertWorkload(String username, int year, int month, long duration)
             throws Exception {
 
-        mockMvc.perform(get(QUERY_PATH, username)
+        mockMvc.perform(authenticatedGet(username)
                         .param("year", String.valueOf(year))
                         .param("month", String.valueOf(month)))
                 .andExpect(status().isOk())
@@ -83,7 +95,7 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldCreateInitialWorkload() throws Exception {
-        mockMvc.perform(post(UPDATE_PATH)
+        mockMvc.perform(authenticatedPost()
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(60, "ADD").toString()))
                 .andExpect(status().isOk())
@@ -154,7 +166,7 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldReturn404ForUnknownTrainer() throws Exception {
-        mockMvc.perform(get(QUERY_PATH, "Unknown.Trainer")
+        mockMvc.perform(authenticatedGet("Unknown.Trainer")
                         .param("year", "2026")
                         .param("month", "12"))
                 .andExpect(status().isNotFound())
@@ -183,7 +195,7 @@ class WorkloadRestIntegrationTest {
     @ParameterizedTest
     @ValueSource(longs = {0, -1, -60})
     void shouldRejectInvalidDuration(long duration) throws Exception {
-        mockMvc.perform(post(UPDATE_PATH)
+        mockMvc.perform(authenticatedPost()
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(duration, "ADD").toString()))
                 .andExpect(status().isBadRequest())
@@ -213,13 +225,17 @@ class WorkloadRestIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"trainerUsername", "trainerFirstName", "trainerLastName"})
+    @ValueSource(strings = {
+            "trainerUsername", "trainerFirstName", "trainerLastName"
+    })
     void shouldRejectBlankTrainerInformation(String field) throws Exception {
         update(request(60, "ADD").put(field, " "), 400);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"trainerUsername", "trainerFirstName", "trainerLastName"})
+    @ValueSource(strings = {
+            "trainerUsername", "trainerFirstName", "trainerLastName"
+    })
     void shouldRejectTrainerInformationExceedingMaximumLength(String field)
             throws Exception {
 
@@ -233,13 +249,13 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldRejectUnknownAction() throws Exception {
-        update(request(60, "UPDATE"), 400);
+        update(request(60, "ADD").put("actionType", "UPDATE"), 400);
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 13})
     void shouldRejectInvalidMonth(int month) throws Exception {
-        mockMvc.perform(get(QUERY_PATH, USERNAME)
+        mockMvc.perform(authenticatedGet(USERNAME)
                         .param("year", "2026")
                         .param("month", String.valueOf(month)))
                 .andExpect(status().isBadRequest())
@@ -249,7 +265,7 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldRejectInvalidYear() throws Exception {
-        mockMvc.perform(get(QUERY_PATH, USERNAME)
+        mockMvc.perform(authenticatedGet(USERNAME)
                         .param("year", "1000000000")
                         .param("month", "12"))
                 .andExpect(status().isBadRequest());
@@ -257,13 +273,13 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldRejectMissingQueryParameters() throws Exception {
-        mockMvc.perform(get(QUERY_PATH, USERNAME))
+        mockMvc.perform(authenticatedGet(USERNAME))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void shouldRejectNonNumericQueryParameters() throws Exception {
-        mockMvc.perform(get(QUERY_PATH, USERNAME)
+        mockMvc.perform(authenticatedGet(USERNAME)
                         .param("year", "invalid")
                         .param("month", "December"))
                 .andExpect(status().isBadRequest());
@@ -271,7 +287,7 @@ class WorkloadRestIntegrationTest {
 
     @Test
     void shouldRejectMalformedJsonWithoutExposingRequestBody() throws Exception {
-        mockMvc.perform(post(UPDATE_PATH)
+        mockMvc.perform(authenticatedPost()
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"trainerUsername\":\"SECRET_TEST_VALUE\""))
                 .andExpect(status().isBadRequest())
