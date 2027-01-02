@@ -41,3 +41,6 @@ build/
 ### Environment variables ###
 .env
 .env.test
+
+### Service JWT keys ###
+/.keys/
