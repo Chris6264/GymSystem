@@ -9,9 +9,11 @@ import com.epam.training.workload.domain.model.TrainerWorkload;
 import com.epam.training.workload.domain.model.WorkloadChange;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 import java.time.YearMonth;
 
 @Slf4j
+@Service
 @RequiredArgsConstructor
 public class WorkloadService implements WorkloadUseCase {
 
